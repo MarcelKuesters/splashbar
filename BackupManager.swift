@@ -284,20 +284,29 @@ final class BackupManager {
 
     /// Mounts a snapshot read-only under ~/Library/Caches/SplashBar/Snapshot.
     /// Returns the mount point on success.
+    ///
+    /// The mount runs through `launchctl asuser`, so the actual mount_apfs
+    /// process is spawned by launchd (root) instead of by the app. That
+    /// makes it independent of the app's Full Disk Access grant — which
+    /// matters because an ad-hoc re-sign after every update would
+    /// otherwise invalidate the TCC entry and the next restore would fail
+    /// with "Operation not permitted".
     func mountSnapshot(_ name: String) -> String? {
         let mountPoint = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Caches/SplashBar/Snapshot")
         // Clean a stale mount first (umount is a no-op if nothing is mounted).
-        _ = runCommand("/sbin/umount", [mountPoint.path])
+        unmountSnapshot()
         do {
             try FileManager.default.createDirectory(
                 at: mountPoint, withIntermediateDirectories: true)
         } catch {
             return nil
         }
+        let uid = getuid()
         let result = runCommand(
-            "/sbin/mount_apfs",
-            ["-s", name, "/System/Volumes/Data", mountPoint.path])
+            "/bin/launchctl",
+            ["asuser", "\(uid)", "/sbin/mount_apfs",
+             "-s", name, "/System/Volumes/Data", mountPoint.path])
         guard result.status == 0 else {
             appendLog("mount failed: \(result.output.trimmingCharacters(in: .whitespacesAndNewlines))")
             return nil
@@ -308,7 +317,9 @@ final class BackupManager {
     func unmountSnapshot() {
         let mountPoint = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Caches/SplashBar/Snapshot").path
-        _ = runCommand("/sbin/umount", [mountPoint])
+        let uid = getuid()
+        _ = runCommand("/bin/launchctl",
+                       ["asuser", "\(uid)", "/sbin/umount", mountPoint])
     }
 
     func deleteSnapshot(_ entry: SnapshotEntry) {
@@ -355,18 +366,33 @@ final class BackupManager {
     }
 
     /// Gateway process is up and the splash server answers on its URL.
+    /// Retries briefly — right after a (re)start or under heavy disk I/O a
+    /// single 5-second curl can time out and mark a perfectly healthy
+    /// machine as sick, which would silently block the known-good anchor.
     func healthCheck() -> (gateway: Bool, splash: Bool) {
         let uid = getuid()
+        for _ in 0..<3 {
+            let gw = launchctl(["print", "gui/\(uid)/\(gatewayLabel)"])
+            let gateway = gw.status == 0 && gw.output.contains("state = running")
+            let splashURL = serverURL.absoluteString
+            let http = runCommand("/usr/bin/curl",
+                                  ["-s", "-o", "/dev/null", "-w", "%{http_code}",
+                                   "--max-time", "5", splashURL])
+            let code = http.output.trimmingCharacters(in: .whitespacesAndNewlines)
+            let splash = Int(code) ?? 0
+            let splashOK = splash >= 200 && splash < 500
+            if gateway && splashOK { return (gateway, splashOK) }
+            Thread.sleep(forTimeInterval: 2)
+        }
+        // Return the last probe's verdict.
         let gw = launchctl(["print", "gui/\(uid)/\(gatewayLabel)"])
         let gateway = gw.status == 0 && gw.output.contains("state = running")
-        let splashURL = serverURL.absoluteString
         let http = runCommand("/usr/bin/curl",
                               ["-s", "-o", "/dev/null", "-w", "%{http_code}",
-                               "--max-time", "5", splashURL])
+                               "--max-time", "5", serverURL.absoluteString])
         let code = http.output.trimmingCharacters(in: .whitespacesAndNewlines)
         let splash = Int(code) ?? 0
-        let splashOK = splash >= 200 && splash < 500
-        return (gateway, splashOK)
+        return (gateway, splash >= 200 && splash < 500)
     }
 
     // MARK: self test
@@ -685,9 +711,9 @@ final class BackupManager {
 
     /// Manual snapshot ("Jetzt anlegen"). Counts as an hourly snapshot and
     /// becomes the known-good anchor when the services are healthy.
-    func manualSnapshot(completion: @escaping (SnapshotEntry?) -> Void) {
+    func manualSnapshot(completion: @escaping (SnapshotEntry?, Bool) -> Void) {
         guard !isBusy else {
-            DispatchQueue.main.async { completion(nil) }
+            DispatchQueue.main.async { completion(nil, false) }
             return
         }
         isBusy = true
@@ -696,7 +722,7 @@ final class BackupManager {
             defer { self.isBusy = false }
             guard let entry = self.createSnapshot() else {
                 self.saveState()
-                DispatchQueue.main.async { completion(nil) }
+                DispatchQueue.main.async { completion(nil, false) }
                 return
             }
             let health = self.healthCheck()
@@ -709,7 +735,7 @@ final class BackupManager {
             }
             self.saveState()
             self.appendLog("manual snapshot \(entry.name) healthy=\(isHealthy)")
-            DispatchQueue.main.async { completion(entry) }
+            DispatchQueue.main.async { completion(entry, isHealthy) }
         }
     }
 

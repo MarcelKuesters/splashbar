@@ -217,6 +217,7 @@ Der Vorgang läuft; bitte warte, bis er abgeschlossen ist.";
 "snapshot.error.none.detail" = "Es liegen noch keine Snapshots vor. Wähle „Jetzt Snapshot anlegen“ oder warte, bis der automatische Timer den ersten anlegt.";
 "snapshot.now.progress" = "Lege Snapshot an …";
 "snapshot.now.done" = "Snapshot angelegt: %s";
+"snapshot.now.unhealthy" = "Snapshot angelegt, aber der Systemzustand war ungesund (Gateway oder Splash) — „Zuletzt bekannt gut“ wurde nicht geändert.";
 "snapshot.now.failed" = "Snapshot konnte nicht angelegt werden. Details im Backup-Log.";
 "snapshot.log.title" = "Backup-Log";
 "restore.progress.snapshot" = "Stelle den Snapshot wieder her …";

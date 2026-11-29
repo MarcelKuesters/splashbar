@@ -213,6 +213,7 @@
 "snapshot.error.none.detail" = "まだスナップショットがありません。「今すぐスナップショット作成」を選ぶか、自動タイマーが最初のものを作るのを待ってください。";
 "snapshot.now.progress" = "スナップショットを作成中 …";
 "snapshot.now.done" = "スナップショットを作成しました：%s";
+"snapshot.now.unhealthy" = "スナップショットを作成しましたが、システム状態が正常ではありませんでした（ゲートウェイまたはSplash）—「最後に正常だった状態」は変更されませんでした。";
 "snapshot.now.failed" = "スナップショットを作成できませんでした。詳細はバックアップログを参照してください。";
 "snapshot.log.title" = "バックアップログ";
 "restore.progress.snapshot" = "スナップショットを復元中 …";

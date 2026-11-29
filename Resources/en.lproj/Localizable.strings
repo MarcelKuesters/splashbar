@@ -217,6 +217,7 @@ The operation is in progress; please wait until it is finished.";
 "snapshot.error.none.detail" = "There are no snapshots yet. Choose “Create snapshot now” or wait for the automatic timer to create the first one.";
 "snapshot.now.progress" = "Creating snapshot …";
 "snapshot.now.done" = "Snapshot created: %s";
+"snapshot.now.unhealthy" = "Snapshot created, but the system state was unhealthy (gateway or splash) — “Last known good” was not changed.";
 "snapshot.now.failed" = "The snapshot could not be created. See the backup log for details.";
 "snapshot.log.title" = "Backup log";
 "restore.progress.snapshot" = "Restoring the snapshot …";

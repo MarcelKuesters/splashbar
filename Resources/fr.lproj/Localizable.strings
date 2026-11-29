@@ -213,6 +213,7 @@ L'opération est en cours ; veuillez attendre qu'elle soit terminée.";
 "snapshot.error.none.detail" = "Aucun instantané pour l’instant. Choisissez « Créer un instantané maintenant » ou attendez que le minuteur en crée un premier.";
 "snapshot.now.progress" = "Création de l’instantané …";
 "snapshot.now.done" = "Instantané créé : %s";
+"snapshot.now.unhealthy" = "Instantané créé, mais l’état du système était anormal (gateway ou splash) — « Dernier état connu bon » n’a pas été modifié.";
 "snapshot.now.failed" = "L’instantané n’a pas pu être créé. Voir le journal de sauvegarde.";
 "snapshot.log.title" = "Journal de sauvegarde";
 "restore.progress.snapshot" = "Restauration de l’instantané …";

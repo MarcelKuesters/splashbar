@@ -213,6 +213,7 @@
 "snapshot.error.none.detail" = "还没有快照。选择“立即创建快照”，或等待自动计时器创建第一个。";
 "snapshot.now.progress" = "正在创建快照 …";
 "snapshot.now.done" = "快照已创建：%s";
+"snapshot.now.unhealthy" = "快照已创建，但系统状态不健康（网关或 Splash）——“最后已知良好”未更改。";
 "snapshot.now.failed" = "无法创建快照。详情见备份日志。";
 "snapshot.log.title" = "备份日志";
 "restore.progress.snapshot" = "正在恢复快照 …";

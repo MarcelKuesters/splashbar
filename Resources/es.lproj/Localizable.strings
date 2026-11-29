@@ -213,6 +213,7 @@ La operación está en curso; espera a que termine.";
 "snapshot.error.none.detail" = "Aún no hay instantáneas. Elige «Crear instantánea ahora» o espera a que el temporizador cree la primera.";
 "snapshot.now.progress" = "Creando instantánea …";
 "snapshot.now.done" = "Instantánea creada: %s";
+"snapshot.now.unhealthy" = "Instantánea creada, pero el estado del sistema no era sano (gateway o splash) — “Último estado correcto” no se modificó.";
 "snapshot.now.failed" = "No se pudo crear la instantánea. Consulta el registro de copias.";
 "snapshot.log.title" = "Registro de copias";
 "restore.progress.snapshot" = "Restaurando la instantánea …";

@@ -2424,7 +2424,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc func backupNow() {
         setBackupRunning(true)
         showBackupProgress(tr("snapshot.now.progress"), totalBytes: nil, destination: nil)
-        BackupManager.shared.manualSnapshot { [weak self] entry in
+        BackupManager.shared.manualSnapshot { [weak self] entry, healthy in
             guard let self else { return }
             self.setBackupRunning(false)
             self.backupProgressPoller?.invalidate()
@@ -2432,7 +2432,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self.backupProgressSpinner?.stopAnimation(nil)
             self.backupProgressSpinner?.isHidden = true
             if let entry {
-                self.backupProgressText?.stringValue = tr("snapshot.now.done", entry.name)
+                self.backupProgressText?.stringValue = healthy
+                    ? tr("snapshot.now.done", entry.name)
+                    : tr("snapshot.now.unhealthy")
             } else {
                 self.backupProgressText?.stringValue = tr("snapshot.now.failed")
             }
@@ -3295,13 +3297,15 @@ if CommandLine.arguments.contains("--self-test") ||
         // manualSnapshot completes on the main queue — spin the run loop
         // until the entry arrives (the app loop never starts in CLI mode).
         var entry: SnapshotEntry?
-        manager.manualSnapshot { e in entry = e }
+        var healthy = false
+        manager.manualSnapshot { e, h in entry = e; healthy = h }
         let deadline = Date().addingTimeInterval(180)
         while entry == nil && Date() < deadline {
             RunLoop.main.run(until: Date().addingTimeInterval(0.1))
         }
         if let entry {
             print("SNAPSHOT_OK \(entry.name)")
+            print(healthy ? "HEALTH=ok" : "HEALTH=unhealthy (anchor not set)")
         } else {
             print("SNAPSHOT_FAILED")
         }
