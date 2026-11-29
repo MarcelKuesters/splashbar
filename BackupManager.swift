@@ -118,7 +118,7 @@ final class BackupManager {
                    serverURL: URL = SplashBarSettings.defaultServerURL) {
         self.modelCacheDirectory = (modelCacheDirectory as NSString).expandingTildeInPath
         self.splashLabel = splashLabel
-        self.splashPlistPath = splashPlistPath
+        self.splashPlistPath = (splashPlistPath as NSString).expandingTildeInPath
         self.serverURL = serverURL
     }
 

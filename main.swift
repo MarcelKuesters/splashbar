@@ -936,7 +936,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Hermes backup: configure the snapshot manager. First launch runs
         // the self-test on a background thread; a failure shows an alert and
         // keeps retrying on every menu refresh.
-        BackupManager.shared.configure(serverURL: settings.serverURL)
+        BackupManager.shared.configure(
+            splashPlistPath: ("~/Library/LaunchAgents/local.llm.splash.plist" as NSString)
+                .expandingTildeInPath,
+            serverURL: settings.serverURL)
         if !BackupManager.shared.isConfigured {
             DispatchQueue.global(qos: .utility).async { [weak self] in
                 BackupManager.shared.enable()
