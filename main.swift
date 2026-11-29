@@ -3270,9 +3270,15 @@ let app = NSApplication.shared
 //   splashbar-cli --status         known-good anchor, last backup, service state
 //   splashbar-cli --restore-dry    mount the anchor, rsync all paths to a
 //                                  temp dir (no services stopped, nothing touched)
+//   splashbar-cli --restore        REAL restore from the anchor: stops
+//                                  gateway + Splash, restores all paths,
+//                                  restarts, health-checks (run from a shell
+//                                  OUTSIDE the gateway — the gateway stops
+//                                  mid-restore and comes back after)
 if CommandLine.arguments.contains("--self-test") ||
    CommandLine.arguments.contains("--snapshot") ||
    CommandLine.arguments.contains("--status") ||
+   CommandLine.arguments.contains("--restore") ||
    CommandLine.arguments.contains("--restore-dry") {
     let manager = BackupManager.shared
     manager.configure(serverURL: SplashBarSettings.defaultServerURL)
@@ -3292,6 +3298,29 @@ if CommandLine.arguments.contains("--self-test") ||
             print("SNAPSHOT_OK \(entry.name)")
         } else {
             print("SNAPSHOT_FAILED")
+        }
+    } else if CommandLine.arguments.contains("--restore") {
+        // Real restore from the anchor. The gateway (and with it any agent
+        // hosted by it) is stopped mid-restore and started again afterwards.
+        let entry = manager.lastKnownGoodEntry
+        if let entry {
+            var outcome: BackupOutcome?
+            manager.restore(from: entry, dryRun: false, progress: { line in
+                print("restore: \(line)")
+            }) {
+                outcome = $0
+            }
+            let deadline = Date().addingTimeInterval(1800)
+            while outcome == nil && Date() < deadline {
+                RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+            }
+            if let outcome {
+                print(outcome.ok
+                      ? "RESTORE_OK [\(entry.name)] \(outcome.detail)"
+                      : "RESTORE_FAILED \(outcome.detail)")
+            }
+        } else {
+            print("RESTORE_NO_ANCHOR")
         }
     } else if CommandLine.arguments.contains("--restore-dry") {
         // Dry run of the whole restore chain against the anchor: mount,
