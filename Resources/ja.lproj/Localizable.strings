@@ -127,30 +127,18 @@
 "version.cancelconfirm.keep" = "ダウンロードを続行";
 "version.cancelling" = "ダウンロードを中止してフォルダを削除中 …";
 "version.cancelled" = "Splash %1$@ のダウンロードを中止しました。作成されたファイルとフォルダ ~/.splashbar/splash-versions/%1$@ を削除しました。これまで有効だった Splash バージョンは選択されたままです。";
-"menu.backup" = "モデルをバックアップ…";
-"menu.restore" = "モデルを復元…";
 "settings.field.modelcache" = "モデルキャッシュのフォルダ";
-"backup.title" = "モデルをバックアップ";
-"backup.confirm" = "モデルファイル %1$@ を ~/SplashBar-Backups のバックアップアーカイブにコピーします。現在のキャッシュ（%2$s）はそのままです。数分かかり、空き容量が約 %1$@ 必要です。";
-"backup.start" = "バックアップ";
-"backup.progress" = "「%s」のバックアップアーカイブを作成中 …";
 "backup.cancelling" = "バックアップを停止中 …";
 "backup.cancelled" = "バックアップを中止しました。途中で作られたアーカイブは削除され、それ以外は変更されていません。";
-"backup.done" = "モデルを %s にバックアップしました。モデルキャッシュを削除しても安全です。";
 "backup.error" = "バックアップに失敗しました: %s";
 "backup.error.empty" = "モデルファイルがありません";
 "backup.error.empty.detail" = "%s のモデルキャッシュが空か存在しないため、バックアップするものがありません。";
 "backup.error.unknown" = "不明なエラー";
 "restore.title" = "モデルを復元";
-"restore.info" = "%s のモデルキャッシュをバックアップアーカイブで置き換えます。現在のキャッシュは先に退避し、展開に失敗した場合は元に戻します。";
 "restore.field" = "バックアップアーカイブ";
 "restore.start" = "復元";
 "restore.progress" = "%s からモデルを復元中 …";
-"restore.done" = "モデルを復元しました。サーバーを再起動して読み込んでください。";
-"restore.error" = "復元に失敗し、元の状態に戻しました: %s";
 "restore.error.none" = "バックアップが見つかりません";
-"restore.error.none.detail" = "%s にバックアップアーカイブがありません。まず「モデルをバックアップ…」で作成してください。モデルキャッシュを削除したときは、こちらに戻って復元できます。";
-"restore.error.unknown" = "不明なエラー";
 
 // Model downloads (added with the download feature; English fallback text)
 "menu.download" = "Download models …";
@@ -196,3 +184,44 @@
 "download.delete.failed.title" = "Delete Failed";
 
 "download.ram" = "約%1$@ GBのメモリが必要";
+
+// MARK: - Hermes backup (APFS snapshots)
+//--------------------------------------------------
+// Snapshot-based state restore for Hermes/Splash/ SplashBar.
+"menu.backup.knowngood" = "最後の正常な状態";
+"menu.backup.snapshot" = "スナップショット…";
+"menu.backup.now" = "今すぐスナップショット作成";
+"menu.backup.state" = "状態をエクスポート…";
+"menu.backup.log" = "バックアップログ…";
+"backup.age.now" = "たった今";
+"backup.age.minutes" = "%d 分前";
+"backup.age.hours" = "%d 時間前";
+"backup.age.days" = "%d 日前";
+"backup.path.hermes" = "Hermes エージェント";
+"backup.path.splashbar" = "SplashBar";
+"backup.path.splash" = "Splash サーバー";
+"backup.path.models" = "言語モデル";
+"export.title" = "状態をエクスポート";
+"export.confirm" = "完全な状態（%1$@）の TAR アーカイブを ~/SplashBar-Backups に作成しますか？モデルを含む場合：+ %2$@（再ダウンロード可能）。サイズにより数分かります。";
+"export.start.withModels" = "エクスポート（モデルを含む）";
+"export.start.noModels" = "エクスポート（モデルなし）";
+"export.progress" = "状態の TAR アーカイブを作成中 …";
+"export.done" = "状態を %s にエクスポートしました";
+"snapshot.title" = "APFS スナップショット";
+"snapshot.info" = "復元するスナップショットを選択してください。Hermes と Splash が再起動され、進行中の会話も中断されます。";
+"snapshot.error.none" = "スナップショットが見つかりません";
+"snapshot.error.none.detail" = "まだスナップショットがありません。「今すぐスナップショット作成」を選ぶか、自動タイマーが最初のものを作るのを待ってください。";
+"snapshot.now.progress" = "スナップショットを作成中 …";
+"snapshot.now.done" = "スナップショットを作成しました：%s";
+"snapshot.now.failed" = "スナップショットを作成できませんでした。詳細はバックアップログを参照してください。";
+"snapshot.log.title" = "バックアップログ";
+"restore.progress.snapshot" = "スナップショットを復元中 …";
+"restore.confirm.snapshot" = "スナップショット %s を復元しますか？Hermes と Splash が再起動され、進行中の会話も中断されます。現在の（破損した）状態は先に隔離フォルダに移動され、削除されることはありません。";
+"restore.step.stop" = "Hermes と Splash を停止中 …";
+"restore.step.start" = "Hermes と Splash を起動中 …";
+"restore.step.copy" = "%s を復元中 …";
+"restore.done" = "復元しました：%s。Hermes と Splash が再び動作しています。";
+"restore.error.snapshot" = "復元失敗：%s。詳細はバックアップログを参照してください。";
+"restore.error.none.anchor" = "「最後の正常な状態」のアンカーがまだ設定されていません。両方のサービスが正常になるとタイマーが設定します。";
+"setup.backup.title" = "Hermes バックアップ：セルフテスト失敗";
+"setup.backup.fail" = "APFS セルフテストに失敗しました — スナップショットは（まだ）作成できません。詳細はバックアップログを参照してください。スナップショットは実際の APFS でのみ動作します（仮想ディスクの VM は不可）。";

@@ -1,0 +1,810 @@
+// BackupManager.swift
+//
+// Hermes-Backup: APFS-Snapshot-Sicherungen der SplashBar-Verwaltungszustände
+// (Hermes, SplashBar, Splash-Server-State, Sprachmodelle) plus TAR-Export.
+//
+// Design (entschieden mit Marcel, Nov 2026):
+//  - 24 stündliche Snapshots (rollierend) + 7 tägliche Anker ("known good").
+//  - Alles intern auf dem APFS-Data-Volumen (Copy-on-Write, minimaler
+//    Speicherplatz). Externe Platten sind bewusst nicht Teil des Systems.
+//  - Time Machine ist keine Voraussetzung: `tmutil localsnapshot` bzw.
+//    `tmutil snapshot` erzeugen lokale Snapshots unabhängig davon. Ein
+//    Selbsttest beim ersten Start prüft, ob der Mechanismus auf dem System
+//    funktioniert, und blendet das Ergebnis im Menü ein.
+//  - Restore stoppt die Hermes-Gateway- und Splash-LaunchAgents, legt den
+//    aktuellen Zustand als Quarantäne-Verzeichnis ab, kopiert aus dem
+//    Snapshot zurück, startet die Agents und macht einen Health-Check.
+//  - Alle Operationen laufen ohne Administratorrechte.
+
+import Foundation
+import AppKit
+
+// MARK: - State
+
+struct SnapshotEntry: Codable, Equatable {
+    let name: String     // com.apple.TimeMachine.YYYY-MM-DD-HHMMSS.local
+    let uuid: String
+    let date: Date
+}
+
+struct BackupState: Codable {
+    var configured = false
+    var selfTestPassed: Bool?
+    var lastKnownGood: SnapshotEntry?
+    var hourly: [SnapshotEntry] = []   // newest first
+    var daily: [SnapshotEntry] = []    // newest first
+    var lastBackupAt: Date?
+    var lastDailyAt: Date?
+    var lastTickAt: Date?
+}
+
+// MARK: - BackupManager
+
+/// Outcome of a restore or export operation: success or failure plus a
+/// human-readable detail (display-ready, also used in the log).
+struct BackupOutcome: Equatable {
+    let ok: Bool
+    let detail: String
+    static func ok(_ detail: String) -> BackupOutcome { BackupOutcome(ok: true, detail: detail) }
+    static func fail(_ detail: String) -> BackupOutcome { BackupOutcome(ok: false, detail: detail) }
+}
+
+final class BackupManager {
+
+    static let shared = BackupManager()
+
+    // Limits
+    static let hourlyLimit = 24
+    static let dailyLimit = 7
+    /// Täglicher Anker wird ab dieser Uhrzeit (lokal) erzeugt.
+    static let dailyHour = 3
+
+    // Geschützte Pfade. `homeRelative` ist für den TAR-Export (Relative-
+    // Pfade im Archiv, damit der Export auf jedem Mac unter $HOME landet).
+    struct ProtectedPath {
+        let id: String
+        let label: String          // localization key
+        let absolute: String
+        let homeRelative: String?
+    }
+
+    // MARK: configuration (set by the app at startup)
+
+    private var modelCacheDirectory = ""
+    private var splashLabel = "local.llm.splash"
+    private var splashPlistPath = ""
+    private var gatewayLabel = "ai.hermes.gateway"
+    private var serverURL = SplashBarSettings.defaultServerURL
+
+    /// Called on the main queue with a short log line for the Backup-Log view.
+    var onLog: ((String) -> Void)?
+
+    private var state = BackupState()
+    private var queue = DispatchQueue(label: "local.splashbar.backup", qos: .utility)
+    private var isBusy = false
+
+    private var stateURL: URL {
+        FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(".splashbar")
+            .appendingPathComponent("backup-state.json")
+    }
+    private var logURL: URL {
+        FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(".splashbar")
+            .appendingPathComponent("backup.log")
+    }
+    private var quarantineRoot: URL {
+        FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(".splashbar-quarantine")
+    }
+
+    private init() {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        if let data = try? Data(contentsOf: stateURL),
+           let decoded = try? decoder.decode(BackupState.self, from: data) {
+            state = decoded
+        }
+    }
+
+    // MARK: setup
+
+    /// Wires the manager into the app. Called once at startup; every
+    /// parameter has a working default so a bare `configure(serverURL:)`
+    /// (CLI mode) is enough.
+    func configure(modelCacheDirectory: String = SplashBarSettings.defaultModelCacheDirectory,
+                   splashLabel: String = "local.llm.splash",
+                   splashPlistPath: String = "",
+                   serverURL: URL = SplashBarSettings.defaultServerURL) {
+        self.modelCacheDirectory = (modelCacheDirectory as NSString).expandingTildeInPath
+        self.splashLabel = splashLabel
+        self.splashPlistPath = splashPlistPath
+        self.serverURL = serverURL
+    }
+
+    var isConfigured: Bool { state.configured }
+    var selfTestResult: Bool? { state.selfTestPassed }
+    var lastKnownGoodEntry: SnapshotEntry? { state.lastKnownGood }
+    var lastBackupDate: Date? { state.lastBackupAt }
+
+    /// Turns periodic backup on (first launch) and runs the self-test.
+    /// Returns whether APFS snapshots actually work on this machine —
+    /// the UI shows a clear hint when they don't (e.g. VMs).
+    @discardableResult
+    func enable() -> Bool {
+        state.configured = true
+        state.lastBackupAt = nil   // force an immediate first snapshot
+        let passed = runSelfTest()
+        state.selfTestPassed = passed
+        saveState()
+        return passed
+    }
+
+    /// Persists state (call after mutating `state` on the backup queue).
+    private func saveState() {
+        do {
+            try FileManager.default.createDirectory(
+                at: stateURL.deletingLastPathComponent(),
+                withIntermediateDirectories: true)
+            let encoder = JSONEncoder()
+            encoder.dateEncodingStrategy = .iso8601
+            let data = try encoder.encode(state)
+            try data.write(to: stateURL, options: .atomic)
+        } catch {
+            appendLog("state save failed: \(error.localizedDescription)")
+        }
+    }
+
+    private func appendLog(_ line: String) {
+        let stamp = ISO8601DateFormatter().string(from: Date())
+        let text = "\(stamp) \(line)\n"
+        do {
+            try FileManager.default.createDirectory(
+                at: logURL.deletingLastPathComponent(),
+                withIntermediateDirectories: true)
+            if let handle = try? FileHandle(forWritingTo: logURL) {
+                handle.seekToEndOfFile()
+                handle.write(text.data(using: .utf8)!)
+                try? handle.close()
+            } else {
+                try text.write(to: logURL, atomically: false, encoding: .utf8)
+            }
+        } catch {}
+        onLog?(text.trimmingCharacters(in: .newlines))
+    }
+
+    func readLog() -> String {
+        (try? String(contentsOf: logURL, encoding: .utf8)) ?? ""
+    }
+
+    /// The protected paths that exist on this machine right now.
+    func protectedPaths() -> [ProtectedPath] {
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        var paths: [ProtectedPath] = [
+            ProtectedPath(id: "hermes", label: "backup.path.hermes",
+                          absolute: home + "/.hermes", homeRelative: ".hermes"),
+            ProtectedPath(id: "splashbar", label: "backup.path.splashbar",
+                          absolute: home + "/.splashbar", homeRelative: ".splashbar"),
+            ProtectedPath(id: "splash", label: "backup.path.splash",
+                          absolute: home + "/Library/Application Support/splash",
+                          homeRelative: "Library/Application Support/splash"),
+        ]
+        if !modelCacheDirectory.isEmpty,
+           modelCacheDirectory.hasPrefix(home + "/") {
+            let rel = String(modelCacheDirectory.dropFirst(home.count + 1))
+            paths.append(ProtectedPath(id: "models", label: "backup.path.models",
+                                       absolute: modelCacheDirectory,
+                                       homeRelative: rel))
+        } else if !modelCacheDirectory.isEmpty {
+            paths.append(ProtectedPath(id: "models", label: "backup.path.models",
+                                       absolute: modelCacheDirectory, homeRelative: nil))
+        }
+        return paths.filter { FileManager.default.fileExists(atPath: $0.absolute) }
+    }
+
+    // MARK: APFS snapshot primitives
+
+    private var dataVolumeDisk: String?
+
+    /// The APFS disk identifier of the Data volume (e.g. "disk3s1").
+    func discoverDataVolume() -> String? {
+        if let cached = dataVolumeDisk { return cached }
+        let result = runCommand("/usr/sbin/diskutil", ["info", "/System/Volumes/Data"])
+        guard result.status == 0 else { return nil }
+        for line in result.output.split(separator: "\n") {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if trimmed.hasPrefix("Device Identifier:") {
+                let id = trimmed
+                    .replacingOccurrences(of: "Device Identifier:", with: "")
+                    .trimmingCharacters(in: .whitespaces)
+                dataVolumeDisk = id
+                return id
+            }
+        }
+        return nil
+    }
+
+    func listSnapshots() -> [SnapshotEntry] {
+        guard let disk = discoverDataVolume() else { return [] }
+        let result = runCommand("/usr/sbin/diskutil", ["apfs", "listSnapshots", disk])
+        guard result.status == 0 else { return [] }
+        var entries: [SnapshotEntry] = []
+        var uuid: String?
+        for line in result.output.split(separator: "\n") {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if trimmed.hasPrefix("+-- ") {
+                uuid = trimmed.dropFirst(4).trimmingCharacters(in: .whitespaces)
+            } else if trimmed.hasPrefix("Name:"), let uuid {
+                let name = trimmed.dropFirst(5).trimmingCharacters(in: .whitespaces)
+                if let date = Self.date(fromSnapshotName: name) {
+                    entries.append(SnapshotEntry(name: name, uuid: uuid, date: date))
+                }
+            }
+        }
+        return entries.sorted { $0.date > $1.date }
+    }
+
+    /// Creates a local APFS snapshot. Returns the new entry, or nil on failure.
+    @discardableResult
+    func createSnapshot() -> SnapshotEntry? {
+        var result = runCommand("/usr/bin/tmutil", ["localsnapshot"])
+        if result.status != 0 {
+            // `tmutil snapshot` is the undocumented fallback that works
+            // without an active Time Machine configuration.
+            result = runCommand("/usr/bin/tmutil", ["snapshot"])
+        }
+        guard result.status == 0 else {
+            appendLog("snapshot create failed: \(result.output.trimmingCharacters(in: .whitespacesAndNewlines))")
+            return nil
+        }
+        // Output contains: "Created local snapshot with date: 2026-11-29-122530"
+        guard let stamp = Self.snapshotStamp(in: result.output) else {
+            appendLog("snapshot create: could not parse date from output")
+            return nil
+        }
+        let name = "com.apple.TimeMachine.\(stamp).local"
+        // diskutil's list lags a moment behind the creation.
+        for _ in 0..<5 {
+            if let found = listSnapshots().first(where: { $0.name == name }) {
+                appendLog("snapshot created: \(name)")
+                return found
+            }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        if let date = Self.date(fromSnapshotName: name) {
+            let entry = SnapshotEntry(name: name, uuid: "", date: date)
+            appendLog("snapshot created (uuid unknown): \(name)")
+            return entry
+        }
+        return nil
+    }
+
+    /// Mounts a snapshot read-only under ~/Library/Caches/SplashBar/Snapshot.
+    /// Returns the mount point on success.
+    func mountSnapshot(_ name: String) -> String? {
+        let mountPoint = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Caches/SplashBar/Snapshot")
+        // Clean a stale mount first (umount is a no-op if nothing is mounted).
+        _ = runCommand("/sbin/umount", [mountPoint.path])
+        do {
+            try FileManager.default.createDirectory(
+                at: mountPoint, withIntermediateDirectories: true)
+        } catch {
+            return nil
+        }
+        let result = runCommand(
+            "/sbin/mount_apfs",
+            ["-s", name, "/System/Volumes/Data", mountPoint.path])
+        guard result.status == 0 else {
+            appendLog("mount failed: \(result.output.trimmingCharacters(in: .whitespacesAndNewlines))")
+            return nil
+        }
+        return mountPoint.path
+    }
+
+    func unmountSnapshot() {
+        let mountPoint = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Caches/SplashBar/Snapshot").path
+        _ = runCommand("/sbin/umount", [mountPoint])
+    }
+
+    func deleteSnapshot(_ entry: SnapshotEntry) {
+        guard let disk = discoverDataVolume(), !entry.uuid.isEmpty else {
+            appendLog("delete skipped (no uuid): \(entry.name)")
+            return
+        }
+        let result = runCommand(
+            "/usr/sbin/diskutil",
+            ["apfs", "deleteSnapshot", disk, "-uuid", entry.uuid])
+        appendLog("delete \(entry.name): status \(result.status)")
+    }
+
+    // MARK: service control
+
+    private func launchctl(_ args: [String]) -> CommandResult {
+        runCommand("/bin/launchctl", args)
+    }
+
+    func stopServices() {
+        let uid = getuid()
+        for label in [gatewayLabel, splashLabel] {
+            let result = launchctl(["bootout", "gui/\(uid)/\(label)"])
+            appendLog("bootout \(label): status \(result.status)")
+        }
+    }
+
+    func startServices() {
+        let uid = getuid()
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        let agents: [(label: String, plist: String)] = [
+            (gatewayLabel, home + "/Library/LaunchAgents/\(gatewayLabel).plist"),
+            (splashLabel, splashPlistPath),
+        ]
+        for agent in agents {
+            guard FileManager.default.fileExists(atPath: agent.plist) else {
+                appendLog("start skipped, no plist: \(agent.label)")
+                continue
+            }
+            let result = launchctl(["bootstrap", "gui/\(uid)", agent.plist])
+            // 1501 = "service already loaded", that is fine.
+            appendLog("bootstrap \(agent.label): status \(result.status)")
+        }
+    }
+
+    /// Gateway process is up and the splash server answers on its URL.
+    func healthCheck() -> (gateway: Bool, splash: Bool) {
+        let uid = getuid()
+        let gw = launchctl(["print", "gui/\(uid)/\(gatewayLabel)"])
+        let gateway = gw.status == 0 && gw.output.contains("state = running")
+        let splashURL = serverURL.absoluteString
+        let http = runCommand("/usr/bin/curl",
+                              ["-s", "-o", "/dev/null", "-w", "%{http_code}",
+                               "--max-time", "5", splashURL])
+        let code = http.output.trimmingCharacters(in: .whitespacesAndNewlines)
+        let splash = Int(code) ?? 0
+        let splashOK = splash >= 200 && splash < 500
+        return (gateway, splashOK)
+    }
+
+    // MARK: self test
+
+    /// Verifies the whole snapshot chain works on this machine: create,
+    /// mount, inspect, unmount, delete. Safe to run at startup.
+    func runSelfTest() -> Bool {
+        guard discoverDataVolume() != nil else {
+            appendLog("selftest: no APFS data volume found")
+            return false
+        }
+        guard let probe = createSnapshot() else {
+            appendLog("selftest: snapshot creation failed")
+            return false
+        }
+        guard let mountPoint = mountSnapshot(probe.name) else {
+            appendLog("selftest: mount failed")
+            deleteSnapshot(probe)
+            return false
+        }
+        // The snapshot root contains /Users/<user> — check the home dir exists.
+        let homeInSnapshot = mountPoint + "/" +
+            FileManager.default.homeDirectoryForCurrentUser.path
+        let ok = FileManager.default.fileExists(atPath: homeInSnapshot)
+        unmountSnapshot()
+        deleteSnapshot(probe)
+        appendLog(ok ? "selftest: OK" : "selftest: mount content missing")
+        return ok
+    }
+
+    // MARK: periodic work
+
+    /// Driven by the app's refresh timer. Cheap when nothing is due.
+    func tick() {
+        guard state.configured, !isBusy else { return }
+        queue.async { [weak self] in
+            self?.performTick()
+        }
+    }
+
+    private func performTick() {
+        let now = Date()
+        if let last = state.lastTickAt, now.timeIntervalSince(last) < 30 { return }
+        state.lastTickAt = now
+
+        // Drop entries that Time Machine has purged in the meantime.
+        let onDisk = Set(listSnapshots().map { $0.name })
+        state.hourly = state.hourly.filter { onDisk.contains($0.name) }
+        state.daily = state.daily.filter { onDisk.contains($0.name) }
+        if let good = state.lastKnownGood, !onDisk.contains(good.name) {
+            state.lastKnownGood = nil
+            appendLog("known-good snapshot purged by system")
+        }
+
+        // Hourly snapshot: due when the last one is older than ~55 minutes.
+        let hourlyDue: Bool
+        if let last = state.lastBackupAt {
+            hourlyDue = now.timeIntervalSince(last) >= 55 * 60
+        } else {
+            hourlyDue = true
+        }
+
+        // Daily anchor: due after 03:00 local, once per day.
+        var calendar = Calendar.current
+        calendar.timeZone = TimeZone.current
+        let startOfDay = calendar.startOfDay(for: now)
+        let dailyCutoff = calendar.date(byAdding: .hour, value: Self.dailyHour, to: startOfDay)!
+        let dailyDue = state.lastDailyAt.map { $0 < dailyCutoff } ?? true
+
+        if hourlyDue || dailyDue {
+            isBusy = true
+            defer { isBusy = false }
+            guard let entry = createSnapshot() else {
+                saveState()
+                return
+            }
+            let health = healthCheck()
+            let isHealthy = health.gateway && health.splash
+            if dailyDue {
+                state.daily.insert(entry, at: 0)
+                state.lastDailyAt = now
+                if isHealthy { state.lastKnownGood = entry }
+            } else {
+                state.hourly.insert(entry, at: 0)
+                if isHealthy { state.lastKnownGood = entry }
+            }
+            state.lastBackupAt = now
+
+            // Enforce the rolling limits.
+            while state.hourly.count > Self.hourlyLimit {
+                let oldest = state.hourly.removeLast()
+                deleteSnapshot(oldest)
+            }
+            while state.daily.count > Self.dailyLimit {
+                let oldest = state.daily.removeLast()
+                deleteSnapshot(oldest)
+            }
+            appendLog("backup: \(dailyDue ? "daily" : "hourly") \(entry.name) healthy=\(isHealthy)")
+        }
+        saveState()
+    }
+
+    // MARK: restore from snapshot
+
+    /// Restores all protected paths from a snapshot.
+    /// `dryRun` mounts and copies into a quarantine dir instead of the real
+    /// locations and does not touch the services.
+    func restore(from entry: SnapshotEntry,
+                 dryRun: Bool,
+                 progress: @escaping (String) -> Void,
+                 completion: @escaping (BackupOutcome) -> Void) {
+        guard !isBusy else {
+            completion(.fail("busy"))
+            return
+        }
+        isBusy = true
+        queue.async { [weak self] in
+            guard let self else { return }
+            defer { self.isBusy = false }
+            let result = self.performRestore(entry: entry, dryRun: dryRun, progress: progress)
+            self.saveState()
+            DispatchQueue.main.async {
+                completion(result)
+            }
+        }
+    }
+
+    /// Sockets are ephemeral IPC files (the gateway keeps its own
+    /// `gateway.sock` and a per-PID tick socket in `~/.hermes`). openrsync
+    /// fails with `mkstempsock: Invalid argument` when it tries to copy
+    /// them, and the owning services recreate them on start anyway — so
+    /// list every socket inside the snapshot source and exclude it from
+    /// the restore copy.
+    private func socketExcludes(in source: String) -> [String] {
+        var excludes: [String] = []
+        let root = URL(fileURLWithPath: source)
+        // The enumerator may resolve symlinks (e.g. /tmp → /private/tmp),
+        // so strip whichever form of the root the enumerated paths use.
+        let rootResolved = root.resolvingSymlinksInPath().path
+        let rootPlain = root.path
+        guard let enumerator = FileManager.default.enumerator(
+                at: root,
+                includingPropertiesForKeys: [.fileResourceTypeKey]) else {
+            return excludes
+        }
+        for case let fileURL as URL in enumerator {
+            guard (try? fileURL.resourceValues(
+                    forKeys: [.fileResourceTypeKey]))?.fileResourceType
+                    == .socket else {
+                continue
+            }
+            let rel: String
+            if fileURL.path.hasPrefix(rootResolved + "/") {
+                rel = String(fileURL.path.dropFirst(rootResolved.count + 1))
+            } else if fileURL.path.hasPrefix(rootPlain + "/") {
+                rel = String(fileURL.path.dropFirst(rootPlain.count + 1))
+            } else {
+                continue
+            }
+            excludes += ["--exclude", rel]
+        }
+        return excludes
+    }
+
+    private func performRestore(entry: SnapshotEntry,
+                                dryRun: Bool,
+                                progress: (String) -> Void) -> BackupOutcome {
+        func fail(_ message: String, restartServices: Bool) -> BackupOutcome {
+            appendLog("restore \(dryRun ? "dry-run " : "")FAILED: \(message)")
+            if restartServices { startServices() }
+            return .fail(message)
+        }
+
+        if !dryRun {
+            progress("stop")
+            appendLog("restore: stopping services")
+            stopServices()
+        }
+
+        guard let mountPoint = mountSnapshot(entry.name) else {
+            return fail("mount", restartServices: !dryRun)
+        }
+        defer { unmountSnapshot() }
+
+        // Working dir: the quarantine for live restores, a temp dir for dry
+        // runs. In a live restore each protected path is moved here BEFORE
+        // the snapshot copy starts, so the pre-restore state is always kept
+        // intact and a failed copy can be rolled back path by path.
+        let stamp = Int(Date().timeIntervalSince1970)
+        let workDir = dryRun
+            ? FileManager.default.temporaryDirectory
+                .appendingPathComponent("splashbar-restore-\(stamp)")
+            : quarantineRoot.appendingPathComponent("restore-\(stamp)")
+        do {
+            try FileManager.default.createDirectory(
+                at: workDir, withIntermediateDirectories: true)
+        } catch {
+            return fail("work dir: \(error.localizedDescription)",
+                        restartServices: !dryRun)
+        }
+
+        var restored: [String] = []
+        for path in protectedPaths() {
+            // The snapshot root is the data volume, so the absolute path
+            // maps 1:1 inside the mount (works for caches outside $HOME too).
+            let source = mountPoint + path.absolute
+            guard FileManager.default.fileExists(atPath: source) else {
+                continue
+            }
+            // `label` is a localization key the UI translates for display.
+            progress("copy:\(path.label)")
+
+            if dryRun {
+                let destination = workDir
+                    .appendingPathComponent(path.homeRelative ?? path.id).path
+                let result = runCommand("/usr/bin/rsync",
+                                        ["-a"] + socketExcludes(in: source)
+                                        + [source + "/", destination + "/"])
+                guard result.status == 0 else {
+                    return fail("rsync \(path.id): \(result.output.trimmingCharacters(in: .whitespacesAndNewlines))",
+                                restartServices: false)
+                }
+                restored.append(path.id)
+                continue
+            }
+
+            appendLog("restore: copying \(path.id)")
+            // 1. Move the current state aside (instant, same volume).
+            let aside = workDir.appendingPathComponent(path.id).path
+            do {
+                try FileManager.default.moveItem(atPath: path.absolute, toPath: aside)
+                appendLog("quarantine: \(path.id) -> \(aside)")
+            } catch {
+                // The path may not exist yet; a fresh copy is still fine.
+                appendLog("quarantine \(path.id) skipped: \(error.localizedDescription)")
+            }
+            // 2. Copy the snapshot state into place.
+            let result = runCommand("/usr/bin/rsync",
+                                    ["-a"] + socketExcludes(in: source)
+                                    + [source + "/", path.absolute + "/"])
+            if result.status != 0 {
+                // 3. Roll this path back from the quarantine.
+                try? FileManager.default.removeItem(atPath: path.absolute)
+                if FileManager.default.fileExists(atPath: aside) {
+                    try? FileManager.default.moveItem(atPath: aside, toPath: path.absolute)
+                    appendLog("rollback \(path.id)")
+                }
+                return fail("rsync \(path.id): \(result.output.trimmingCharacters(in: .whitespacesAndNewlines))",
+                            restartServices: true)
+            }
+            restored.append(path.id)
+        }
+        guard !restored.isEmpty else {
+            if !dryRun { try? FileManager.default.removeItem(at: workDir) }
+            return fail("nothing to restore in snapshot", restartServices: !dryRun)
+        }
+
+        if !dryRun {
+            pruneQuarantine()
+            progress("start")
+            appendLog("restore: starting services")
+            startServices()
+            // Give the services a moment, then verify.
+            var healthy = healthCheck()
+            for _ in 0..<20 where !(healthy.gateway && healthy.splash) {
+                Thread.sleep(forTimeInterval: 3)
+                healthy = healthCheck()
+            }
+            guard healthy.gateway || healthy.splash else {
+                appendLog("restore: health check failed")
+                return fail("health", restartServices: false)
+            }
+        }
+
+        if dryRun {
+            // Verification only — drop the temp copy again.
+            try? FileManager.default.removeItem(at: workDir)
+        }
+
+        let detail = restored.joined(separator: ", ")
+        appendLog("restore \(dryRun ? "dry-run " : "")OK: \(entry.name) paths=[\(detail)]")
+        return .ok(detail)
+    }
+
+    /// Keeps only the 10 most recent quarantine directories.
+    private func pruneQuarantine() {
+        let fm = FileManager.default
+        guard let items = try? fm.contentsOfDirectory(
+            at: quarantineRoot,
+            includingPropertiesForKeys: [.contentModificationDateKey]
+        ) else { return }
+        let dated = items.compactMap { url -> (URL, Date)? in
+            let date = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?
+                .contentModificationDate ?? Date.distantPast
+            return (url, date)
+        }.sorted { $0.1 > $1.1 }
+        for (dir, _) in dated.dropFirst(10) {
+            try? fm.removeItem(at: dir)
+            appendLog("quarantine pruned: \(dir.lastPathComponent)")
+        }
+    }
+
+    /// Manual snapshot ("Jetzt anlegen"). Counts as an hourly snapshot and
+    /// becomes the known-good anchor when the services are healthy.
+    func manualSnapshot(completion: @escaping (SnapshotEntry?) -> Void) {
+        guard !isBusy else {
+            DispatchQueue.main.async { completion(nil) }
+            return
+        }
+        isBusy = true
+        queue.async { [weak self] in
+            guard let self else { return }
+            defer { self.isBusy = false }
+            guard let entry = self.createSnapshot() else {
+                self.saveState()
+                DispatchQueue.main.async { completion(nil) }
+                return
+            }
+            let health = self.healthCheck()
+            let isHealthy = health.gateway && health.splash
+            self.state.hourly.insert(entry, at: 0)
+            self.state.lastBackupAt = Date()
+            if isHealthy { self.state.lastKnownGood = entry }
+            while self.state.hourly.count > Self.hourlyLimit {
+                self.deleteSnapshot(self.state.hourly.removeLast())
+            }
+            self.saveState()
+            self.appendLog("manual snapshot \(entry.name) healthy=\(isHealthy)")
+            DispatchQueue.main.async { completion(entry) }
+        }
+    }
+
+    // MARK: TAR export / import
+
+    /// Exports the protected paths (optionally including the model cache)
+    /// as a TAR archive. `homeRelative` paths are archived relative to $HOME.
+    func export(includeModels: Bool,
+                to destination: URL,
+                isCancelled: @escaping () -> Bool = { false },
+                progress: @escaping (String) -> Void,
+                completion: @escaping (BackupOutcome) -> Void) {
+        guard !isBusy else {
+            completion(.fail("busy"))
+            return
+        }
+        isBusy = true
+        queue.async { [weak self] in
+            guard let self else { return }
+            defer { self.isBusy = false }
+            let paths = self.protectedPaths().filter {
+                $0.homeRelative != nil && (!includeModels || $0.id != "models")
+            }
+            guard !paths.isEmpty else {
+                DispatchQueue.main.async {
+                    completion(.fail("no paths"))
+                }
+                return
+            }
+            progress("tar")
+            let home = FileManager.default.homeDirectoryForCurrentUser
+            var args = ["-cf", destination.path, "-C", home.path]
+            for path in paths {
+                args.append(path.homeRelative!)
+            }
+            let result = runCommand("/usr/bin/tar", args, isCancelled: isCancelled)
+            let outcome: BackupOutcome
+            if result.status == 0 {
+                self.appendLog("export OK: \(destination.lastPathComponent)")
+                outcome = .ok(destination.lastPathComponent)
+            } else {
+                self.appendLog("export FAILED: \(result.output)")
+                try? FileManager.default.removeItem(at: destination)
+                outcome = .fail(result.output.trimmingCharacters(in: .whitespacesAndNewlines))
+            }
+            DispatchQueue.main.async {
+                completion(outcome)
+            }
+        }
+    }
+
+    /// Lists export archives (state-*.tar) in ~/SplashBar-Backups, newest first.
+    func listExports() -> [URL] {
+        let dir = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("SplashBar-Backups")
+        guard let files = try? FileManager.default.contentsOfDirectory(atPath: dir.path) else {
+            return []
+        }
+        return files
+            .filter { $0.hasPrefix("state-") && $0.hasSuffix(".tar") }
+            .sorted { $0 > $1 }
+            .map { dir.appendingPathComponent($0) }
+    }
+
+    // MARK: helpers
+
+    private static func date(fromSnapshotName name: String) -> Date? {
+        // com.apple.TimeMachine.2026-11-29-122530.local
+        let pattern = #"com\.apple\.TimeMachine\.(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})(\d{2})\.local"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
+        let range = NSRange(name.startIndex..., in: name)
+        guard let match = regex.firstMatch(in: name, range: range) else { return nil }
+        func group(_ i: Int) -> Int? {
+            guard let r = Range(match.range(at: i), in: name) else { return nil }
+            return Int(name[r])
+        }
+        var components = DateComponents()
+        components.year = group(1)
+        components.month = group(2)
+        components.day = group(3)
+        components.hour = group(4)
+        components.minute = group(5)
+        components.second = group(6)
+        var calendar = Calendar.current
+        calendar.timeZone = TimeZone.current
+        return calendar.date(from: components)
+    }
+
+    private static func snapshotStamp(in output: String) -> String? {
+        let pattern = #"Created local snapshot with date: (\d{4}-\d{2}-\d{2}-\d{6})"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
+        let range = NSRange(output.startIndex..., in: output)
+        guard let match = regex.firstMatch(in: output, range: range),
+              let r = Range(match.range(at: 1), in: output) else { return nil }
+        return String(output[r])
+    }
+
+    /// Menu label for "last known good": the base label plus the snapshot's
+    /// age, or the plain label when no anchor exists yet.
+    func knownGoodMenuTitle() -> String {
+        guard let good = state.lastKnownGood else {
+            return tr("menu.backup.knowngood")
+        }
+        return tr("menu.backup.knowngood") + " (" + relativeAge(good.date) + ")"
+    }
+
+    /// Short human-readable age for the menu ("vor 42 min").
+    func relativeAge(_ date: Date) -> String {
+        let seconds = Int(Date().timeIntervalSince(date))
+        if seconds < 60 { return tr("backup.age.now") }
+        if seconds < 3600 { return tr("backup.age.minutes", seconds / 60) }
+        if seconds < 86400 { return tr("backup.age.hours", seconds / 3600) }
+        return tr("backup.age.days", seconds / 86400)
+    }
+}

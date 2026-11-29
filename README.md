@@ -43,14 +43,15 @@ seven languages (de, en, fr, es, ja, zh, ru).
   your PATH
 - Shows the model that is currently loaded (live, from the server's `/v1/models`)
 - Shows the SplashBar version at the top of the menu
-- Backs the model cache up to `~/SplashBar-Backups` and restores it from a
-  backup — the current cache is set aside while the archive is unpacked and is
-  put back if anything fails, so a restore can never destroy a working model
+- Keeps a working state of Hermes, Splash and the models on disk — automatic
+  APFS snapshots (copy-on-write, so they take no extra space) plus a TAR
+  export for the worst case; one click restores the last known-good state
+  in about 20–30 seconds
 - Lets you move the model cache itself (the Hugging Face directory Splash
   reads, passed as `HF_HUB_CACHE`) in the settings
 
-No dependencies, no installer, no daemon of its own — one Swift file, built
-with the Swift toolchain that ships with macOS.
+No dependencies, no installer, no daemon of its own — a handful of Swift
+files, built with the Swift toolchain that ships with macOS.
 
 ### How it relates to Splash's own menu bar app
 
@@ -175,18 +176,57 @@ previously active Splash version selected. If the operation fails, the window
 points to a detailed log with command output and the application stack trace
 in `~/Library/Logs/SplashBar/`.
 
-### Backing up the model
+### Hermes backup & restore
 
-The menu offers **Back up model …** and **Restore model …**. A backup
-archives the model cache (by default `~/.cache/huggingface/hub`) to
-`~/SplashBar-Backups/models-<timestamp>.tar` in a progress window — the
-running server and the cache itself are untouched, and the backup can be
-cancelled (the partial archive is deleted). A restore works transactionally:
-the current cache is moved aside, the archive is unpacked in its place, and
-if anything fails the old cache is put back, so a failed restore cannot
-destroy a working model. Choose one of the existing archives in a file
-picker; the most recent ones are listed first. Use a backup before deleting
-the cache to reclaim disk space — restore it later with **Restore model …**.
+SplashBar keeps a working state of Hermes, Splash and the models on disk —
+via APFS snapshots (copy-on-write: fast, no extra disk space) and via a TAR
+archive for the worst case.
+
+**Automatic snapshots:** roughly hourly, plus a daily anchor. The last 24
+hourly and 7 daily snapshots are kept. On first launch the app runs a
+self-test (create, mount, check, delete a snapshot); if it fails — e.g. on
+a VM without real APFS — you get a hint and can inspect the **Backup log**.
+
+**What is protected:** `~/.hermes`, `~/.splashbar`,
+`~/Library/Application Support/splash` and the model cache
+(`~/.cache/huggingface` by default) — the complete Hermes and Splash setup
+including the downloaded models.
+
+**Menu:**
+
+- **Last known good** — restores the last snapshot that passed the health
+  checks (gateway + Splash server). One click, confirmed, done: the
+  services are stopped, the current state is moved to a quarantine (it is
+  *never* deleted, kept under `~/.splashbar-quarantine/restore-<timestamp>`),
+  the snapshot data is restored, the services are started again and health
+  is verified. On the SSD this takes about 20–30 seconds.
+- **Snapshots …** — lists every available snapshot with its age; you can
+  restore any of them.
+- **Back up now** — takes a snapshot immediately (and sets the "last known
+  good" anchor when everything is healthy).
+- **Export state …** — TAR archive of the whole state into
+  `~/SplashBar-Backups/` (for transport, or the case where APFS itself
+  caused the damage). Without the ~20 GB of models by default, optionally
+  included.
+- **Backup log** — protocol of every snapshot, restore and export action
+  (`~/.splashbar/backup.log`).
+
+**Headless CLI** (e.g. when the app itself is down):
+
+```sh
+/Applications/SplashBar.app/Contents/MacOS/SplashBar --status
+/Applications/SplashBar.app/Contents/MacOS/SplashBar --self-test
+/Applications/SplashBar.app/Contents/MacOS/SplashBar --snapshot
+/Applications/SplashBar.app/Contents/MacOS/SplashBar --restore-dry
+```
+
+`--restore-dry` walks the complete restore chain (mount the snapshot, copy
+every path to a temp dir) without changing anything — ideal to verify the
+chain works before you actually need it.
+
+A Time Machine backup to an external drive remains a sensible third,
+Mac-independent level — the snapshots here live on the data volume and do
+not help if the drive dies.
 
 ## Uninstall
 

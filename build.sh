@@ -12,6 +12,7 @@ SRC_FILES=(
     "$SRC/ModelCatalog.swift"
     "$SRC/HuggingFaceDownloader.swift"
     "$SRC/DownloadManager.swift"
+    "$SRC/BackupManager.swift"
     "$SRC/main.swift"
 )
 swiftc -O -swift-version 5 -target arm64-apple-macos26.4 -o "$APP/Contents/MacOS/SplashBar" "${SRC_FILES[@]}" -framework Cocoa
