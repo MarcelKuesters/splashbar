@@ -220,6 +220,7 @@
 "restore.step.stop" = "Остановка Hermes и Splash …";
 "restore.step.start" = "Запуск Hermes и Splash …";
 "restore.step.copy" = "Восстановление: %s …";
+"restore.step.swap" = "Устанавливается %s из снимка …";
 "restore.done" = "Восстановлено: %s. Hermes и Splash снова работают.";
 "restore.error.snapshot" = "Ошибка восстановления: %s. Подробности в журнале резервных копий.";
 "restore.error.none.anchor" = "Якорь «последнее исправное состояние» ещё не задан. Таймер задаст его, как только оба сервиса будут в порядке.";

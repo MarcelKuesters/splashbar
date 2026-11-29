@@ -220,6 +220,7 @@ La operación está en curso; espera a que termine.";
 "restore.step.stop" = "Deteniendo Hermes y Splash …";
 "restore.step.start" = "Iniciando Hermes y Splash …";
 "restore.step.copy" = "Restaurando %s …";
+"restore.step.swap" = "Colocando %s desde la instantánea …";
 "restore.done" = "Restaurado: %s. Hermes y Splash vuelven a funcionar.";
 "restore.error.snapshot" = "Error al restaurar: %s. Consulta el registro de copias.";
 "restore.error.none.anchor" = "Todavía no hay anclaje de «último buen estado». El temporizador lo fija en cuanto ambos servicios están sanos.";

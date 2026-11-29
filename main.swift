@@ -2509,6 +2509,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if step.hasPrefix("copy:") {
                 let labelKey = String(step.dropFirst(5))
                 backupProgressText?.stringValue = tr("restore.step.copy", tr(labelKey))
+            } else if step.hasPrefix("swap:") {
+                let labelKey = String(step.dropFirst(5))
+                backupProgressText?.stringValue = tr("restore.step.swap", tr(labelKey))
             }
         }
     }

@@ -220,6 +220,7 @@ L'opération est en cours ; veuillez attendre qu'elle soit terminée.";
 "restore.step.stop" = "Arrêt de Hermes et Splash …";
 "restore.step.start" = "Démarrage de Hermes et Splash …";
 "restore.step.copy" = "Restauration de %s …";
+"restore.step.swap" = "Mise en place de %s depuis l'instantané …";
 "restore.done" = "Restauré : %s. Hermes et Splash fonctionnent à nouveau.";
 "restore.error.snapshot" = "Échec de la restauration : %s. Voir le journal de sauvegarde.";
 "restore.error.none.anchor" = "Aucun ancrage « dernier bon état » pour l’instant. Le minuteur le définit dès que les deux services sont sains.";

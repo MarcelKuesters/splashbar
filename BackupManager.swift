@@ -11,9 +11,12 @@
 //    `tmutil snapshot` erzeugen lokale Snapshots unabhängig davon. Ein
 //    Selbsttest beim ersten Start prüft, ob der Mechanismus auf dem System
 //    funktioniert, und blendet das Ergebnis im Menü ein.
-//  - Restore stoppt die Hermes-Gateway- und Splash-LaunchAgents, legt den
-//    aktuellen Zustand als Quarantäne-Verzeichnis ab, kopiert aus dem
-//    Snapshot zurück, startet die Agents und macht einen Health-Check.
+//  - Restore zweiphasig: Phase 1 kopiert aus dem gemounteten Snapshot in
+//    ein Staging-Verzeichnis, während das System läuft (kein Race mit
+//    Live-Schreibern wie der Hermes-Desktop-App). Phase 2 stoppt Gateway +
+//    Splash, schiebt den Live-Zustand in die Quarantäne (~/.splashbar-
+//    quarantine, wird nie gelöscht) und schiebt das Staging per Rename ein,
+//    dann Start und Health-Check. Downtime: Sekunden statt Minuten.
 //  - Alle Operationen laufen ohne Administratorrechte.
 
 import Foundation
@@ -537,35 +540,37 @@ final class BackupManager {
             return .fail(message)
         }
 
-        if !dryRun {
-            progress("stop")
-            appendLog("restore: stopping services")
-            stopServices()
-        }
-
+        // Mount first, while everything still runs — a mount failure must
+        // not take the services down.
         guard let mountPoint = mountSnapshot(entry.name) else {
-            return fail("mount", restartServices: !dryRun)
+            return fail("mount", restartServices: false)
         }
         defer { unmountSnapshot() }
 
-        // Working dir: the quarantine for live restores, a temp dir for dry
-        // runs. In a live restore each protected path is moved here BEFORE
-        // the snapshot copy starts, so the pre-restore state is always kept
-        // intact and a failed copy can be rolled back path by path.
+        // Two-phase restore. Phase 1 stages every path from the read-only
+        // snapshot into a staging dir while the system keeps running —
+        // Hermes' desktop app and other writers stay undisturbed, so rsync
+        // never races a live directory (the desktop app writes into
+        // ~/.hermes constantly and made a direct copy fail). Phase 2 stops
+        // the services once, quarantines each live path and swaps the
+        // staged copy in with plain same-volume renames — seconds instead
+        // of a full copy while the gateway is down.
         let stamp = Int(Date().timeIntervalSince1970)
         let workDir = dryRun
             ? FileManager.default.temporaryDirectory
                 .appendingPathComponent("splashbar-restore-\(stamp)")
             : quarantineRoot.appendingPathComponent("restore-\(stamp)")
+        let staging = workDir.appendingPathComponent("staging")
         do {
             try FileManager.default.createDirectory(
-                at: workDir, withIntermediateDirectories: true)
+                at: staging, withIntermediateDirectories: true)
         } catch {
             return fail("work dir: \(error.localizedDescription)",
-                        restartServices: !dryRun)
+                        restartServices: false)
         }
 
-        var restored: [String] = []
+        // Phase 1: stage every path from the (read-only) snapshot.
+        var staged: [(id: String, absolute: String)] = []
         for path in protectedPaths() {
             // The snapshot root is the data volume, so the absolute path
             // maps 1:1 inside the mount (works for caches outside $HOME too).
@@ -576,22 +581,39 @@ final class BackupManager {
             // `label` is a localization key the UI translates for display.
             progress("copy:\(path.label)")
 
-            if dryRun {
-                let destination = workDir
-                    .appendingPathComponent(path.homeRelative ?? path.id).path
-                let result = runCommand("/usr/bin/rsync",
-                                        ["-a"] + socketExcludes(in: source)
-                                        + [source + "/", destination + "/"])
-                guard result.status == 0 else {
-                    return fail("rsync \(path.id): \(result.output.trimmingCharacters(in: .whitespacesAndNewlines))",
-                                restartServices: false)
-                }
-                restored.append(path.id)
-                continue
+            let destination = staging.appendingPathComponent(path.id).path
+            let result = runCommand("/usr/bin/rsync",
+                                    ["-a"] + socketExcludes(in: source)
+                                    + [source + "/", destination + "/"])
+            guard result.status == 0 else {
+                try? FileManager.default.removeItem(at: workDir)
+                return fail("rsync \(path.id): \(result.output.trimmingCharacters(in: .whitespacesAndNewlines))",
+                            restartServices: false)
             }
+            staged.append((path.id, path.absolute))
+        }
+        guard !staged.isEmpty else {
+            try? FileManager.default.removeItem(at: workDir)
+            return fail("nothing to restore in snapshot", restartServices: false)
+        }
 
-            appendLog("restore: copying \(path.id)")
-            // 1. Move the current state aside (instant, same volume).
+        if dryRun {
+            // Verification only — drop the staged copy again.
+            try? FileManager.default.removeItem(at: workDir)
+            let detail = staged.map { $0.id }.joined(separator: ", ")
+            appendLog("restore dry-run OK: \(entry.name) paths=[\(detail)]")
+            return .ok(detail)
+        }
+
+        // Phase 2: stop the services, quarantine each live path and swap
+        // the staged copy in. A rename either happens or it doesn't, so
+        // every step is recoverable; on failure the affected path is
+        // rolled back from the quarantine before the services restart.
+        progress("stop")
+        appendLog("restore: stopping services")
+        stopServices()
+        for path in staged {
+            progress("swap:\(path.id)")
             let aside = workDir.appendingPathComponent(path.id).path
             do {
                 try FileManager.default.moveItem(atPath: path.absolute, toPath: aside)
@@ -600,51 +622,46 @@ final class BackupManager {
                 // The path may not exist yet; a fresh copy is still fine.
                 appendLog("quarantine \(path.id) skipped: \(error.localizedDescription)")
             }
-            // 2. Copy the snapshot state into place.
-            let result = runCommand("/usr/bin/rsync",
-                                    ["-a"] + socketExcludes(in: source)
-                                    + [source + "/", path.absolute + "/"])
-            if result.status != 0 {
-                // 3. Roll this path back from the quarantine.
+            do {
+                try FileManager.default.moveItem(
+                    atPath: staging.appendingPathComponent(path.id).path,
+                    toPath: path.absolute)
+                appendLog("swapped: \(path.id)")
+            } catch {
+                // Roll this path back from the quarantine.
                 try? FileManager.default.removeItem(atPath: path.absolute)
                 if FileManager.default.fileExists(atPath: aside) {
-                    try? FileManager.default.moveItem(atPath: aside, toPath: path.absolute)
-                    appendLog("rollback \(path.id)")
+                    do {
+                        try FileManager.default.moveItem(atPath: aside, toPath: path.absolute)
+                        appendLog("rollback \(path.id)")
+                    } catch {
+                        appendLog("rollback \(path.id) FAILED: \(error.localizedDescription)")
+                    }
                 }
-                return fail("rsync \(path.id): \(result.output.trimmingCharacters(in: .whitespacesAndNewlines))",
+                try? FileManager.default.removeItem(at: workDir)
+                return fail("swap \(path.id): \(error.localizedDescription)",
                             restartServices: true)
             }
-            restored.append(path.id)
         }
-        guard !restored.isEmpty else {
-            if !dryRun { try? FileManager.default.removeItem(at: workDir) }
-            return fail("nothing to restore in snapshot", restartServices: !dryRun)
+        try? FileManager.default.removeItem(at: staging)
+
+        pruneQuarantine()
+        progress("start")
+        appendLog("restore: starting services")
+        startServices()
+        // Give the services a moment, then verify.
+        var healthy = healthCheck()
+        for _ in 0..<20 where !(healthy.gateway && healthy.splash) {
+            Thread.sleep(forTimeInterval: 3)
+            healthy = healthCheck()
+        }
+        guard healthy.gateway || healthy.splash else {
+            appendLog("restore: health check failed")
+            return fail("health", restartServices: false)
         }
 
-        if !dryRun {
-            pruneQuarantine()
-            progress("start")
-            appendLog("restore: starting services")
-            startServices()
-            // Give the services a moment, then verify.
-            var healthy = healthCheck()
-            for _ in 0..<20 where !(healthy.gateway && healthy.splash) {
-                Thread.sleep(forTimeInterval: 3)
-                healthy = healthCheck()
-            }
-            guard healthy.gateway || healthy.splash else {
-                appendLog("restore: health check failed")
-                return fail("health", restartServices: false)
-            }
-        }
-
-        if dryRun {
-            // Verification only — drop the temp copy again.
-            try? FileManager.default.removeItem(at: workDir)
-        }
-
-        let detail = restored.joined(separator: ", ")
-        appendLog("restore \(dryRun ? "dry-run " : "")OK: \(entry.name) paths=[\(detail)]")
+        let detail = staged.map { $0.id }.joined(separator: ", ")
+        appendLog("restore OK: \(entry.name) paths=[\(detail)]")
         return .ok(detail)
     }
 

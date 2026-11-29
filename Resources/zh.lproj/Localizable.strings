@@ -220,6 +220,7 @@
 "restore.step.stop" = "正在停止 Hermes 和 Splash …";
 "restore.step.start" = "正在启动 Hermes 和 Splash …";
 "restore.step.copy" = "正在恢复 %s …";
+"restore.step.swap" = "正在从快照放入 %s …";
 "restore.done" = "已恢复：%s。Hermes 和 Splash 已重新运行。";
 "restore.error.snapshot" = "恢复失败：%s。详情见备份日志。";
 "restore.error.none.anchor" = "尚未设置“上次正常状态”锚点。两个服务健康后，计时器会自动设置。";

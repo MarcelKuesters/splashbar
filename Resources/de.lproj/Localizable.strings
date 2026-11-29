@@ -224,6 +224,7 @@ Der Vorgang läuft; bitte warte, bis er abgeschlossen ist.";
 "restore.step.stop" = "Stoppe Hermes und Splash …";
 "restore.step.start" = "Starte Hermes und Splash …";
 "restore.step.copy" = "Stelle %s wieder her …";
+"restore.step.swap" = "Lege %s aus dem Snapshot ein …";
 "restore.done" = "Wiederhergestellt: %s. Hermes und Splash laufen wieder.";
 "restore.error.snapshot" = "Wiederherstellung fehlgeschlagen: %s. Details im Backup-Log.";
 "restore.error.none.anchor" = "Noch kein „zuletzt bekannt gut“-Anker gesetzt. Der Timer legt ihn an, sobald beide Services gesund sind.";

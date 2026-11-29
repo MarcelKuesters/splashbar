@@ -220,6 +220,7 @@
 "restore.step.stop" = "Hermes と Splash を停止中 …";
 "restore.step.start" = "Hermes と Splash を起動中 …";
 "restore.step.copy" = "%s を復元中 …";
+"restore.step.swap" = "スナップショットから %s を配置中 …";
 "restore.done" = "復元しました：%s。Hermes と Splash が再び動作しています。";
 "restore.error.snapshot" = "復元失敗：%s。詳細はバックアップログを参照してください。";
 "restore.error.none.anchor" = "「最後の正常な状態」のアンカーがまだ設定されていません。両方のサービスが正常になるとタイマーが設定します。";
