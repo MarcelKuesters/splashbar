@@ -755,7 +755,8 @@ final class BackupManager {
         return .ok(detail)
     }
 
-    /// Keeps only the 10 most recent quarantine directories.
+    /// Keeps only the 3 most recent quarantine directories (~21 GB worst
+    /// case at 7 GB per state — quarantine is disk space, not free safety).
     private func pruneQuarantine() {
         let fm = FileManager.default
         guard let items = try? fm.contentsOfDirectory(
@@ -767,7 +768,7 @@ final class BackupManager {
                 .contentModificationDate ?? Date.distantPast
             return (url, date)
         }.sorted { $0.1 > $1.1 }
-        for (dir, _) in dated.dropFirst(10) {
+        for (dir, _) in dated.dropFirst(3) {
             try? fm.removeItem(at: dir)
             appendLog("quarantine pruned: \(dir.lastPathComponent)")
         }
