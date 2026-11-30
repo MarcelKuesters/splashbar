@@ -181,16 +181,29 @@ Sekunden.
 - **„Zuletzt bekannt gut“:** Der Anker, der zuletzt die Health-Checks
   (Gateway `running`, Splash-Server antwortet) bestanden hat. Der
   Menüeintrag stellt genau diesen Zustand wieder her.
-- **Restore-Ablauf:** Services stoppen → pro Pfad: aktueller Zustand in
-  Quarantäne (`~/.splashbar-quarantine/restore-<zeitstempel>` — wird nie
-  gelöscht, die 10 jüngsten werden gehalten) → Daten aus dem Snapshot
-  rsyncen → Services starten → Health-Check (20 × 3 s). Ein Fehler rollt
-  den betroffenen Pfad aus der Quarantäne zurück.
+- **Restore-Ablauf (zweiphasig):** Phase 1 kopiert aus dem gemounteten
+  Snapshot in ein Staging-Verzeichnis, während das System weiterläuft
+  (kein Race mit Live-Schreibern wie der Hermes-Desktop-App). Phase 2:
+  Services stoppen → pro Pfad: aktueller Zustand in Quarantäne
+  (`~/.splashbar-quarantine/restore-<zeitstempel>` — wird nie gelöscht,
+  die 3 jüngsten werden gehalten) → Staging per Rename einschieben →
+  Services starten → Health-Check (20 × 3 s). Downtime: Sekunden statt
+  Minuten. Ein Fehler rollt den betroffenen Pfad aus der Quarantäne zurück.
+- **Berechtigung:** Das Mounten eines Snapshots für die Wiederherstellung
+  benötigt Festplattenvollzugriff für SplashBar. Nach jedem App-Update
+  muss macOS die Berechtigung neu bestätigen; der Fehler-Dialog erklärt
+  die Schritte (Systemeinstellungen → Datenschutz & Sicherheit →
+  Festplattenvollzugriff → SplashBar aus/an → App neu starten).
 - **Selbsttest:** Beim ersten Start (Snapshot anlegen/mounten/prüfen/
   löschen) und per CLI. Nur auf echtem APFS verfügbar.
 - **Zustand sichern …:** TAR-Export aller Pfade nach
   `~/SplashBar-Backups/` (Modell-Cache optional) — die Ebene für
   Plattenfehler und Transport, die Snapshots nicht abdecken.
+- **Zustand wiederherstellen …:** Tar-Archiv über Datei-Dialog wählen und
+  wiederherstellen (Gegenpart zu „Zustand sichern …") — gleicher
+  zweiphasiger Ablauf mit Quarantäne (`import-<zeitstempel>`), Rollback
+  und Health-Check. Der Weg für den schlimmsten Fall: neue Platte, neuer
+  Mac, keine Snapshots mehr.
 - **Headless-CLI:** `SplashBar --status | --self-test | --snapshot |
   --restore-dry` (siehe README, „Hermes-Backup & Wiederherstellung“).
 

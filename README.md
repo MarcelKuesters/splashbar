@@ -196,10 +196,13 @@ including the downloaded models.
 
 - **Last known good** — restores the last snapshot that passed the health
   checks (gateway + Splash server). One click, confirmed, done: the
-  services are stopped, the current state is moved to a quarantine (it is
-  *never* deleted, kept under `~/.splashbar-quarantine/restore-<timestamp>`),
-  the snapshot data is restored, the services are started again and health
-  is verified. On the SSD this takes about 20–30 seconds.
+  restore runs in two phases — phase 1 copies from the mounted snapshot
+  into a staging directory while the system keeps running (no race with
+  live writers), phase 2 stops the services, moves the current state to a
+  quarantine (it is *never* deleted, kept under
+  `~/.splashbar-quarantine/restore-<timestamp>`; the 3 most recent are
+  kept) and swaps the staged copy in with plain renames, then restarts
+  the services and verifies health. Downtime: seconds, not minutes.
 - **Snapshots …** — lists every available snapshot with its age; you can
   restore any of them.
 - **Back up now** — takes a snapshot immediately (and sets the "last known
@@ -208,8 +211,21 @@ including the downloaded models.
   `~/SplashBar-Backups/` (for transport, or the case where APFS itself
   caused the damage). Without the ~20 GB of models by default, optionally
   included.
+- **Restore state …** — pick a TAR archive in a file dialog and restore it
+  (the counterpart of "Export state …"): the same two-phase flow with
+  quarantine safety as the snapshot restore. The worst-case path — new
+  disk, new Mac, no snapshots left — and for playing back a backup copied
+  from an external drive.
 - **Backup log** — protocol of every snapshot, restore and export action
-  (`~/.splashbar/backup.log`).
+  (`~/.splashbar/backup.log`), with a "Clear log" button.
+
+**Permission:** Mounting a snapshot for a restore requires **Full Disk
+Access** for SplashBar (System Settings → Privacy & Security → Full Disk
+Access). After every app update macOS must re-confirm the grant — this is
+not a serious security risk, just read access to your own data volume.
+If the permission is missing, the restore shows a dialog with
+step-by-step instructions; there is deliberately no workaround around it
+(a launchd job runs as the same user and hits the same macOS control).
 
 **Headless CLI** (e.g. when the app itself is down):
 

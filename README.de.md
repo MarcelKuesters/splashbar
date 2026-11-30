@@ -201,11 +201,13 @@ Hermes und Splash inklusive der heruntergeladenen Modelle.
 
 - **Zuletzt bekannt gut** — stellt den letzten Snapshot wieder her, bei
   dem die Health-Checks (Gateway + Splash-Server) bestanden haben. Ein
-  Klick, bestätigt, fertig: Die Services werden gestoppt, der aktuelle
-  Zustand in eine Quarantäne verschoben (er wird *nie* gelöscht, sondern
-  unter `~/.splashbar-quarantine/restore-<zeitstempel>` aufbewahrt), die
-  Snapshots-Daten wiederhergestellt, die Services neu gestartet und die
-  Gesundheit geprüft. Auf der SSD dauert das Ganze etwa 20–30 Sekunden.
+  Klick, bestätigt, fertig: Der Restore läuft zweiphasig — Phase 1 kopiert
+  aus dem gemounteten Snapshot in ein Staging-Verzeichnis, während das
+  System weiterläuft (kein Race mit Live-Schreibern), Phase 2 stoppt die
+  Services, schiebt den aktuellen Zustand in eine Quarantäne (er wird
+  *nie* gelöscht, sondern unter `~/.splashbar-quarantine/restore-<zeitstempel>`
+  aufbewahrt; die 3 jüngsten bleiben erhalten) und schiebt das Staging per
+  Rename ein, dann Start und Health-Check. Downtime: Sekunden statt Minuten.
 - **Snapshots …** — listet alle verfügbaren Snapshots mit Zeitangabe;
   du kannst jeden beliebigen davon wiederherstellen.
 - **Jetzt sichern** — legt sofort einen Snapshot an (und setzt den
@@ -214,6 +216,12 @@ Hermes und Splash inklusive der heruntergeladenen Modelle.
   `~/SplashBar-Backups/` (für Transport oder den Fall, dass APFS selbst
   den Schaden verursacht hat). Standardmäßig ohne die ~20 GB Modelle,
   optional dazu.
+- **Zustand wiederherstellen …** — Tar-Archiv über Datei-Dialog wählen und
+  wiederherstellen (der Gegenpart zu „Zustand sichern …"): gleicher
+  zweiphasiger Ablauf mit Quarantäne-Sicherheit wie der Snapshot-Restore.
+  Der Weg für den schlimmsten Fall — neue Platte, neuer Mac, keine
+  Snapshots mehr — und zum Rüberspielen einer Sicherung von einer
+  externen Platte.
 - **Backup-Log** — Protokoll aller Snapshot-, Restore- und Export-Aktionen
   (`~/.splashbar/backup.log`), mit „Log löschen“-Button.
 
