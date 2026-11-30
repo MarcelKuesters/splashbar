@@ -346,10 +346,15 @@ final class BackupManager {
         // after every update would otherwise invalidate).
         let label = "local.splashbar.mount"
         _ = runCommand("/bin/launchctl", ["remove", label])
+        // launchctl submit discards the job's output — redirect it to a file
+        // so a failed mount is diagnosable.
+        let jobLog = NSTemporaryDirectory() + "splashbar-mount-job.log"
+        try? "".write(toFile: jobLog, atomically: true, encoding: .utf8)
+        let script = "/sbin/mount_apfs -s '\(name)' /System/Volumes/Data " +
+                     "'\(mountPoint.path)' >> '\(jobLog)' 2>&1"
         let submit = runCommand("/bin/launchctl",
                                 ["submit", "-l", label, "--",
-                                 "/sbin/mount_apfs", "-s", name,
-                                 "/System/Volumes/Data", mountPoint.path])
+                                 "/bin/sh", "-c", script])
         guard submit.status == 0 else {
             appendLog("mount (launchd submit) failed: " +
                       submit.output.trimmingCharacters(in: .whitespacesAndNewlines))
@@ -362,6 +367,11 @@ final class BackupManager {
         _ = runCommand("/bin/launchctl", ["remove", label])
         if isMounted(mountPoint.path) { return mountPoint.path }
         appendLog("mount failed: launchd job did not mount the snapshot")
+        let jobErr = (try? String(contentsOfFile: jobLog, encoding: .utf8)) ?? ""
+        if !jobErr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            appendLog("launchd job output: " +
+                      jobErr.trimmingCharacters(in: .whitespacesAndNewlines))
+        }
         return nil
     }
 
