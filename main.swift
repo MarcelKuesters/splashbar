@@ -3337,7 +3337,8 @@ if CommandLine.arguments.contains("--self-test") ||
    CommandLine.arguments.contains("--snapshot") ||
    CommandLine.arguments.contains("--status") ||
    CommandLine.arguments.contains("--restore") ||
-   CommandLine.arguments.contains("--restore-dry") {
+   CommandLine.arguments.contains("--restore-dry") ||
+   CommandLine.arguments.contains("--export-state") {
     let manager = BackupManager.shared
     manager.configure(serverURL: SplashBarSettings.defaultServerURL)
     if CommandLine.arguments.contains("--self-test") {
@@ -3403,6 +3404,24 @@ if CommandLine.arguments.contains("--self-test") ||
             }
         } else {
             print("RESTORE_DRY_NO_SNAPSHOT")
+        }
+    } else if CommandLine.arguments.contains("--export-state") {
+        // Emergency export of the protected state (no model cache) — the
+        // headless equivalent of the app's "Sichern (nur Zustand)".
+        let dest = URL(fileURLWithPath: NSHomeDirectory())
+            .appendingPathComponent("SplashBar-Backups")
+            .appendingPathComponent("state-\(Int(Date().timeIntervalSince1970)).tar")
+        try? FileManager.default.createDirectory(
+            at: dest.deletingLastPathComponent(), withIntermediateDirectories: true)
+        var outcome: BackupOutcome?
+        manager.export(includeModels: false, to: dest,
+                       progress: { _ in }) { outcome = $0 }
+        let deadline = Date().addingTimeInterval(1800)
+        while outcome == nil && Date() < deadline {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+        }
+        if let outcome {
+            print(outcome.ok ? "EXPORT_OK \(dest.path)" : "EXPORT_FAILED \(outcome.detail)")
         }
     } else {
         let health = manager.healthCheck()
