@@ -294,12 +294,12 @@ final class BackupManager {
     /// Mounts a snapshot read-only under ~/Library/Caches/SplashBar/Snapshot.
     /// Returns the mount point on success.
     ///
-    /// The mount runs through `launchctl asuser`, so the actual mount_apfs
-    /// process is spawned by launchd (root) instead of by the app. That
-    /// makes it independent of the app's Full Disk Access grant — which
-    /// matters because an ad-hoc re-sign after every update would
-    /// otherwise invalidate the TCC entry and the next restore would fail
-    /// with "Operation not permitted".
+    /// The mount runs through `launchctl asuser` (same user, launched by
+    /// launchd). TCC still applies — a mount therefore requires Full Disk
+    /// Access for the app, which an ad-hoc re-sign after every update
+    /// invalidates; the mount error dialog tells the user how to re-grant
+    /// it. There is no bypass: a launchd job runs as the same user and hits
+    /// the same TCC check (verified live).
     func mountSnapshot(_ name: String) -> String? {
         let mountPoint = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Caches/SplashBar/Snapshot")
@@ -340,38 +340,12 @@ final class BackupManager {
             appendLog("mount (retry) failed: " +
                       result.output.trimmingCharacters(in: .whitespacesAndNewlines))
         }
-        // Fall back to a short-lived launchd job: the mount then runs fully
-        // detached from the app process, so its TCC status does not depend
-        // on the app's Full Disk Access grant (which an ad-hoc re-sign
-        // after every update would otherwise invalidate).
-        let label = "local.splashbar.mount"
-        _ = runCommand("/bin/launchctl", ["remove", label])
-        // launchctl submit discards the job's output — redirect it to a file
-        // so a failed mount is diagnosable.
-        let jobLog = NSTemporaryDirectory() + "splashbar-mount-job.log"
-        try? "".write(toFile: jobLog, atomically: true, encoding: .utf8)
-        let script = "/sbin/mount_apfs -s '\(name)' /System/Volumes/Data " +
-                     "'\(mountPoint.path)' >> '\(jobLog)' 2>&1"
-        let submit = runCommand("/bin/launchctl",
-                                ["submit", "-l", label, "--",
-                                 "/bin/sh", "-c", script])
-        guard submit.status == 0 else {
-            appendLog("mount (launchd submit) failed: " +
-                      submit.output.trimmingCharacters(in: .whitespacesAndNewlines))
-            return nil
-        }
-        for _ in 0..<40 {
-            if isMounted(mountPoint.path) { break }
-            usleep(250_000)
-        }
-        _ = runCommand("/bin/launchctl", ["remove", label])
-        if isMounted(mountPoint.path) { return mountPoint.path }
-        appendLog("mount failed: launchd job did not mount the snapshot")
-        let jobErr = (try? String(contentsOfFile: jobLog, encoding: .utf8)) ?? ""
-        if !jobErr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            appendLog("launchd job output: " +
-                      jobErr.trimmingCharacters(in: .whitespacesAndNewlines))
-        }
+        // No launchd fallback: a launchd job runs as the same user and hits
+        // the same TCC check, so it cannot bypass a missing Full Disk Access
+        // grant (verified live: identical "Operation not permitted"). The
+        // mount error dialog instead tells the user how to re-grant access.
+        appendLog("mount failed: " +
+                  result.output.trimmingCharacters(in: .whitespacesAndNewlines))
         return nil
     }
 

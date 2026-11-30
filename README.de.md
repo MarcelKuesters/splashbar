@@ -215,7 +215,17 @@ Hermes und Splash inklusive der heruntergeladenen Modelle.
   den Schaden verursacht hat). Standardmäßig ohne die ~20 GB Modelle,
   optional dazu.
 - **Backup-Log** — Protokoll aller Snapshot-, Restore- und Export-Aktionen
-  (`~/.splashbar/backup.log`).
+  (`~/.splashbar/backup.log`), mit „Log löschen“-Button.
+
+**Berechtigung:** Das Mounten eines Snapshots für die Wiederherstellung
+benötigt **Festplattenvollzugriff** für SplashBar (Systemeinstellungen →
+Datenschutz & Sicherheit → Festplattenvollzugriff). Nach jedem App-Update
+muss macOS die Berechtigung neu bestätigen — das ist kein
+Sicherheitsrisiko, sondern nur ein Lesezugriff auf das eigene Datenvolumen.
+Ist die Berechtigung nicht gesetzt, zeigt die Wiederherstellung einen
+Dialog mit Schritt-für-Schritt-Anleitung; es gibt bewusst keinen Umweg
+darum (ein launchd-Job läuft als derselbe Benutzer und stößt auf dieselbe
+macOS-Kontrolle).
 
 **Headless-CLI** (z. B. wenn die App selbst mal nicht geht):
 
