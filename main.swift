@@ -994,6 +994,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         _ = add(menu, tr("menu.backup.snapshot"), #selector(snapshotList))
         _ = add(menu, tr("menu.backup.now"), #selector(backupNow))
         _ = add(menu, tr("menu.backup.state"), #selector(exportState))
+        _ = add(menu, tr("menu.backup.import"), #selector(importState))
         // "Backup-Log" submenu: show and clear the backup log, mirroring the
         // server-log submenu above.
         let backupLogItem = NSMenuItem(title: tr("menu.backup.log"), action: nil, keyEquivalent: "")
@@ -2471,6 +2472,60 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     failure: tr("backup.error"),
                     unknown: tr("backup.error.unknown")
                 )
+            }
+            self.backupCancelButton?.isHidden = true
+            self.backupCloseButton?.isHidden = false
+        }
+    }
+
+    /// Restores a state from a TAR archive chosen by the user (the counterpart
+    /// of "Zustand sichern …"): file dialog, confirmation with the archive
+    /// size, then the same progress window and quarantine-safety as the
+    /// snapshot restore. This is the worst-case path — new Mac, dead disk.
+    @objc func importState() {
+        let dialog = NSOpenPanel()
+        dialog.title = tr("menu.backup.import")
+        dialog.canChooseFiles = true
+        dialog.canChooseDirectories = false
+        dialog.allowsMultipleSelection = false
+        dialog.directoryURL = modelBackupsDirectory()
+        dialog.allowedFileTypes = ["tar"]
+        guard dialog.runModal() == .OK, let archive = dialog.url else { return }
+
+        // What the archive actually contains — shown in the confirmation so
+        // the user knows which parts of the state will be replaced.
+        let names = BackupManager.shared.protectedPaths()
+            .filter { FileManager.default.fileExists(atPath: $0.absolute) }
+            .map { tr($0.label) }
+            .joined(separator: ", ")
+        let confirm = NSAlert()
+        confirm.messageText = tr("import.title")
+        confirm.informativeText = tr("import.confirm",
+                                     archive.lastPathComponent,
+                                     names)
+        confirm.addButton(withTitle: tr("restore.start"))
+        confirm.addButton(withTitle: tr("settings.cancel"))
+        guard runClosableAlert(confirm) == .alertFirstButtonReturn else { return }
+
+        setBackupRunning(true)
+        // Indeterminate bar: the archive extraction has no reliable
+        // byte-by-byte total to poll.
+        showBackupProgress(tr("restore.progress.snapshot"),
+                           totalBytes: nil,
+                           destination: nil)
+
+        BackupManager.shared.importArchive(at: archive, progress: { _ in }) { [weak self] result in
+            guard let self else { return }
+            self.setBackupRunning(false)
+            self.finishBackupProgressUI()
+            if result.ok {
+                self.backupProgressText?.stringValue = tr("import.done",
+                                                          archive.lastPathComponent,
+                                                          result.detail)
+            } else if result.detail == "mount" {
+                self.backupProgressText?.stringValue = tr("restore.error.mount")
+            } else {
+                self.backupProgressText?.stringValue = tr("import.error")
             }
             self.backupCancelButton?.isHidden = true
             self.backupCloseButton?.isHidden = false

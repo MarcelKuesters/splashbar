@@ -248,4 +248,9 @@ Then simply start the restore again.";
 "restore.error.none.anchor" = "No “last known good” anchor yet. The timer sets it as soon as both services are healthy.";
 "setup.backup.title" = "Hermes backup: self-test failed";
 "setup.backup.fail" = "The APFS self-test failed — snapshots cannot (yet) be created. See the backup log for details. Snapshots only work on real APFS (no VMs with virtual disks).";
-
+"backup.path.archive" = "Extracting archive";
+"menu.backup.import" = "Restore state from archive …";
+"import.title" = "Restore state from archive";
+"import.confirm" = "The selected archive (%s) will replace the current state of %s. Running conversations are interrupted; the current state is moved to quarantine and never deleted. Continue?";
+"import.done" = "Restored from %s: %s. Hermes and Splash are running again.";
+"import.error" = "Restoring from the archive failed. Details in the backup log.";

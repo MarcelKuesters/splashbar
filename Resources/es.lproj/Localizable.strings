@@ -244,4 +244,9 @@ Después simplemente inicia la restauración de nuevo.";
 "restore.error.none.anchor" = "Todavía no hay anclaje de «último buen estado». El temporizador lo fija en cuanto ambos servicios están sanos.";
 "setup.backup.title" = "Copia de Hermes: auto-prueba fallida";
 "setup.backup.fail" = "La auto-prueba APFS falló — no se pueden (todavía) crear instantáneas. Consulta el registro de copias. Las instantáneas solo funcionan en APFS real (no en VMs con discos virtuales).";
-
+"backup.path.archive" = "Extrayendo archivo";
+"menu.backup.import" = "Restaurar estado desde archivo …";
+"import.title" = "Restaurar estado desde archivo";
+"import.confirm" = "El archivo seleccionado (%s) reemplazará el estado actual de %s. Las conversaciones en curso se interrumpirán; el estado actual se mueve a cuarentena y nunca se elimina. ¿Continuar?";
+"import.done" = "Restaurado desde %s: %s. Hermes y Splash vuelven a funcionar.";
+"import.error" = "La restauración desde el archivo falló. Detalles en el registro de copias.";

@@ -739,6 +739,138 @@ final class BackupManager {
         return .ok(detail)
     }
 
+    /// Restores a state from a TAR archive exported by `export(…)` (the
+    /// "Zustand sichern …" feature). The archive is verified, extracted into
+    /// a staging dir while the system keeps running, then the same Phase-2
+    /// swap as the snapshot restore applies: stop services, quarantine the
+    /// live state, rename the staged dirs in, restart and health-check.
+    func importArchive(at archive: URL,
+                       progress: @escaping (String) -> Void,
+                       completion: @escaping (BackupOutcome) -> Void) {
+        guard !isBusy else {
+            completion(.fail("busy"))
+            return
+        }
+        isBusy = true
+        queue.async { [weak self] in
+            guard let self else { return }
+            defer { self.isBusy = false }
+            self.importArchiveSync(at: archive, progress: progress,
+                                   completion: completion)
+        }
+    }
+
+    private func importArchiveSync(at archive: URL,
+                                   progress: (String) -> Void,
+                                   completion: @escaping (BackupOutcome) -> Void) {
+        func fail(_ message: String, restartServices: Bool) {
+            appendLog("import FAILED: \(message)")
+            if restartServices { startServices() }
+            DispatchQueue.main.async { completion(.fail(message)) }
+        }
+
+        // Verify the archive actually holds the expected state paths.
+        let list = runCommand("/usr/bin/tar", ["-tf", archive.path])
+        guard list.status == 0 else {
+            fail("archive unreadable: \(list.output.trimmingCharacters(in: .whitespacesAndNewlines))",
+                 restartServices: false)
+            return
+        }
+        let names = list.output.split(separator: "\n").map(String.init)
+        let covered = protectedPaths().filter { path in
+            guard let rel = path.homeRelative else { return false }
+            return names.contains { $0 == rel || $0.hasPrefix(rel + "/") }
+        }
+        guard !covered.isEmpty else {
+            fail("archive contains none of the protected paths", restartServices: false)
+            return
+        }
+        appendLog("import \(archive.lastPathComponent) paths=[\(covered.map { $0.id }.joined(separator: ", "))]")
+
+        let stamp = Int(Date().timeIntervalSince1970)
+        let workDir = quarantineRoot.appendingPathComponent("import-\(stamp)")
+        let staging = workDir.appendingPathComponent("staging")
+        do {
+            try FileManager.default.createDirectory(
+                at: staging, withIntermediateDirectories: true)
+        } catch {
+            fail("work dir: \(error.localizedDescription)", restartServices: false)
+            return
+        }
+
+        // Phase 1: extract the archive into the staging dir.
+        progress("copy:backup.path.archive")
+        let extract = runCommand(
+            "/usr/bin/tar",
+            ["-xf", archive.path, "-C", staging.path,
+             "--exclude", "*.sock"])
+        guard extract.status == 0 else {
+            try? FileManager.default.removeItem(at: workDir)
+            fail("extract: \(extract.output.trimmingCharacters(in: .whitespacesAndNewlines))",
+                 restartServices: false)
+            return
+        }
+
+        // Phase 2: stop services, quarantine live paths, swap staged in.
+        progress("stop")
+        appendLog("import: stopping services")
+        stopServices()
+        for path in covered {
+            progress("swap:\(path.id)")
+            let aside = workDir.appendingPathComponent(path.id).path
+            do {
+                try FileManager.default.moveItem(atPath: path.absolute, toPath: aside)
+                appendLog("quarantine: \(path.id) -> \(aside)")
+            } catch {
+                appendLog("quarantine \(path.id) skipped: \(error.localizedDescription)")
+            }
+            do {
+                // The running SplashBar app itself writes into ~/.splashbar
+                // and can recreate the directory between the quarantine and
+                // this rename — remove such a fresh copy so the staged
+                // directory can move in.
+                try? FileManager.default.removeItem(atPath: path.absolute)
+                try FileManager.default.moveItem(
+                    atPath: staging.appendingPathComponent(path.homeRelative ?? path.id).path,
+                    toPath: path.absolute)
+                appendLog("swapped: \(path.id)")
+            } catch {
+                try? FileManager.default.removeItem(atPath: path.absolute)
+                if FileManager.default.fileExists(atPath: aside) {
+                    do {
+                        try FileManager.default.moveItem(atPath: aside, toPath: path.absolute)
+                        appendLog("rollback \(path.id)")
+                    } catch {
+                        appendLog("rollback \(path.id) FAILED: \(error.localizedDescription)")
+                    }
+                }
+                try? FileManager.default.removeItem(at: workDir)
+                fail("swap \(path.id): \(error.localizedDescription)", restartServices: true)
+                return
+            }
+        }
+        try? FileManager.default.removeItem(at: staging)
+
+        pruneQuarantine()
+        progress("start")
+        appendLog("import: starting services")
+        startServices()
+        var healthy = healthCheck()
+        for _ in 0..<20 where !(healthy.gateway && healthy.splash) {
+            Thread.sleep(forTimeInterval: 3)
+            healthy = healthCheck()
+        }
+        guard healthy.gateway || healthy.splash else {
+            appendLog("import: health check failed")
+            DispatchQueue.main.async { completion(.fail("health")) }
+            return
+        }
+
+        let detail = covered.map { $0.id }.joined(separator: ", ")
+        appendLog("import OK: \(archive.lastPathComponent) paths=[\(detail)]")
+        DispatchQueue.main.async { completion(.ok(detail)) }
+    }
+
     /// Keeps only the 3 most recent quarantine directories (~21 GB worst
     /// case at 7 GB per state — quarantine is disk space, not free safety).
     private func pruneQuarantine() {

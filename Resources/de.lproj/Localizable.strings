@@ -248,4 +248,9 @@ Danach die Wiederherstellung einfach noch einmal starten.";
 "restore.error.none.anchor" = "Noch kein „zuletzt bekannt gut“-Anker gesetzt. Der Timer legt ihn an, sobald beide Services gesund sind.";
 "setup.backup.title" = "Hermes-Backup: Selbsttest fehlgeschlagen";
 "setup.backup.fail" = "Der APFS-Selbsttest ist fehlgeschlagen — Snapshots können (noch) nicht angelegt werden. Details im Backup-Log. Snapshots funktionieren nur auf echtem APFS (keine VM mit virtuellen Festplatten).";
-
+"backup.path.archive" = "Archiv entpacken";
+"menu.backup.import" = "Zustand wiederherstellen …";
+"import.title" = "Zustand aus Sicherung wiederherstellen";
+"import.confirm" = "Das gewählte Archiv (%s) ersetzt den aktuellen Zustand von %s. Laufende Konversationen werden unterbrochen; der aktuelle Zustand landet in der Quarantäne und wird nicht gelöscht. Fortfahren?";
+"import.done" = "Wiederhergestellt aus %s: %s. Hermes und Splash laufen wieder.";
+"import.error" = "Wiederherstellung aus dem Archiv fehlgeschlagen. Details im Backup-Log.";

@@ -244,4 +244,9 @@ Relancez ensuite simplement la restauration.";
 "restore.error.none.anchor" = "Aucun ancrage « dernier bon état » pour l’instant. Le minuteur le définit dès que les deux services sont sains.";
 "setup.backup.title" = "Sauvegarde Hermes : auto-test échoué";
 "setup.backup.fail" = "L’auto-test APFS a échoué — les instantanés ne peuvent pas (encore) être créés. Voir le journal de sauvegarde. Les instantanés ne fonctionnent que sur APFS réel (pas de VM avec disques virtuels).";
-
+"backup.path.archive" = "Extraction de l'archive";
+"menu.backup.import" = "Restaurer l'état depuis une archive …";
+"import.title" = "Restaurer l'état depuis une archive";
+"import.confirm" = "L'archive sélectionnée (%s) remplacera l'état actuel de %s. Les conversations en cours seront interrompues; l'état actuel est mis en quarantaine et jamais supprimé. Continuer ?";
+"import.done" = "Restauré depuis %s : %s. Hermes et Splash tournent à nouveau.";
+"import.error" = "La restauration depuis l'archive a échoué. Détails dans le journal de sauvegarde.";
