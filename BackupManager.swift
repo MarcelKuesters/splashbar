@@ -312,13 +312,34 @@ final class BackupManager {
             return nil
         }
         let uid = getuid()
-        let result = runCommand(
+        var result = runCommand(
             "/bin/launchctl",
             ["asuser", "\(uid)", "/sbin/mount_apfs",
              "-s", name, "/System/Volumes/Data", mountPoint.path])
         if result.status == 0 { return mountPoint.path }
         appendLog("mount (direct) failed: " +
                   result.output.trimmingCharacters(in: .whitespacesAndNewlines))
+        // A snapshot can only be mounted once. If a leftover mount of the
+        // same snapshot exists anywhere (e.g. an aborted restore from an
+        // earlier app run), unmount it and retry once.
+        if result.output.contains("busy") {
+            let mounts = runCommand("/sbin/mount", []).output
+            for line in mounts.split(separator: "\n") {
+                guard line.contains(name), let mp = line.split(separator: " ")
+                    .first(where: { $0.hasPrefix("/") }) else { continue }
+                let stale = String(mp)
+                _ = runCommand("/bin/launchctl",
+                               ["asuser", "\(uid)", "/sbin/umount", stale])
+                appendLog("unmounted stale mount of \(name): \(stale)")
+            }
+            result = runCommand(
+                "/bin/launchctl",
+                ["asuser", "\(uid)", "/sbin/mount_apfs",
+                 "-s", name, "/System/Volumes/Data", mountPoint.path])
+            if result.status == 0 { return mountPoint.path }
+            appendLog("mount (retry) failed: " +
+                      result.output.trimmingCharacters(in: .whitespacesAndNewlines))
+        }
         // Fall back to a short-lived launchd job: the mount then runs fully
         // detached from the app process, so its TCC status does not depend
         // on the app's Full Disk Access grant (which an ad-hoc re-sign
