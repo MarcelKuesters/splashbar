@@ -227,7 +227,16 @@ La operación está en curso; espera a que termine.";
 "restore.step.swap" = "Colocando %s desde la instantánea …";
 "restore.done" = "Restaurado: %s. Hermes y Splash vuelven a funcionar.";
 "restore.error.snapshot" = "Error al restaurar: %s. Consulta el registro de copias.";
-"restore.error.mount" = "Error al restaurar: no se pudo montar la instantánea. Concede Acceso total al disco a SplashBar en Ajustes del Sistema → Privacidad y seguridad y reinicia la app.";
+"restore.error.mount.detail" = "Los detalles técnicos están en el registro de copias de seguridad.";
+"restore.error.mount" = "La restauración falló porque SplashBar no tenía permiso para acceder a la instantánea (tras cada actualización de la app, macOS vuelve a pedir esta autorización — no es un riesgo de seguridad grave, solo es acceso de lectura a tu propio disco).
+
+Cómo solucionarlo:
+1. Abre Ajustes del Sistema
+2. Privacidad y seguridad → Acceso total al disco
+3. Desactiva y vuelve a activar SplashBar (introduce tu contraseña)
+4. Cierra y vuelve a abrir SplashBar
+
+Después simplemente inicia la restauración de nuevo.";
 "restore.error.none.anchor" = "Todavía no hay anclaje de «último buen estado». El temporizador lo fija en cuanto ambos servicios están sanos.";
 "setup.backup.title" = "Copia de Hermes: auto-prueba fallida";
 "setup.backup.fail" = "La auto-prueba APFS falló — no se pueden (todavía) crear instantáneas. Consulta el registro de copias. Las instantáneas solo funcionan en APFS real (no en VMs con discos virtuales).";

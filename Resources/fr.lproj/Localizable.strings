@@ -227,7 +227,16 @@ L'opération est en cours ; veuillez attendre qu'elle soit terminée.";
 "restore.step.swap" = "Mise en place de %s depuis l'instantané …";
 "restore.done" = "Restauré : %s. Hermes et Splash fonctionnent à nouveau.";
 "restore.error.snapshot" = "Échec de la restauration : %s. Voir le journal de sauvegarde.";
-"restore.error.mount" = "Échec de la restauration : le snapshot n'a pas pu être monté. Accordez l'accès complet au disque à SplashBar dans Réglages Système → Confidentialité et sécurité, puis relancez l'app.";
+"restore.error.mount.detail" = "Les détails techniques sont dans le journal de sauvegarde.";
+"restore.error.mount" = "La restauration a échoué : SplashBar n'était pas autorisée à accéder au snapshot (après chaque mise à jour de l'app, macOS redemande cette autorisation — ce n'est pas un risque de sécurité grave, juste un accès en lecture à votre propre disque).
+
+Pour corriger :
+1. Ouvrez Réglages Système
+2. Confidentialité et sécurité → Accès complet au disque
+3. Désactivez puis réactivez SplashBar (saisissez votre mot de passe)
+4. Quittez et relancez SplashBar
+
+Relancez ensuite simplement la restauration.";
 "restore.error.none.anchor" = "Aucun ancrage « dernier bon état » pour l’instant. Le minuteur le définit dès que les deux services sont sains.";
 "setup.backup.title" = "Sauvegarde Hermes : auto-test échoué";
 "setup.backup.fail" = "L’auto-test APFS a échoué — les instantanés ne peuvent pas (encore) être créés. Voir le journal de sauvegarde. Les instantanés ne fonctionnent que sur APFS réel (pas de VM avec disques virtuels).";

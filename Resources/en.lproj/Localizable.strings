@@ -231,7 +231,16 @@ The operation is in progress; please wait until it is finished.";
 "restore.step.swap" = "Swapping in %s from the snapshot …";
 "restore.done" = "Restored: %s. Hermes and Splash are running again.";
 "restore.error.snapshot" = "Restore failed: %s. See the backup log for details.";
-"restore.error.mount" = "Restore failed: the snapshot could not be mounted. Grant SplashBar Full Disk Access in System Settings → Privacy & Security and restart the app.";
+"restore.error.mount.detail" = "Technical details are in the backup log.";
+"restore.error.mount" = "The restore failed because SplashBar was not allowed to access the snapshot (after every app update, macOS re-checks this permission — this is not a serious security risk, just read access to your own drive).
+
+How to fix it:
+1. Open System Settings
+2. Privacy & Security → Full Disk Access
+3. Toggle SplashBar off and back on (enter your password)
+4. Quit and relaunch SplashBar
+
+Then simply start the restore again.";
 "restore.error.none.anchor" = "No “last known good” anchor yet. The timer sets it as soon as both services are healthy.";
 "setup.backup.title" = "Hermes backup: self-test failed";
 "setup.backup.fail" = "The APFS self-test failed — snapshots cannot (yet) be created. See the backup log for details. Snapshots only work on real APFS (no VMs with virtual disks).";
