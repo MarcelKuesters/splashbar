@@ -757,8 +757,13 @@ final class BackupManager {
         queue.async { [weak self] in
             guard let self else { return }
             defer { self.isBusy = false }
-            let paths = self.protectedPaths().filter {
-                $0.homeRelative != nil && (!includeModels || $0.id != "models")
+            // The "models" protected path (the whole HF hub cache) is never
+            // part of the base set: it is added explicitly below, either in
+            // full ("alle Modelle") or as a single model dir ("aktuelles
+            // Modell", via extraHomePaths).
+            let allPaths = self.protectedPaths()
+            let paths = allPaths.filter {
+                $0.homeRelative != nil && $0.id != "models"
             }
             guard !paths.isEmpty else {
                 DispatchQueue.main.async {
@@ -775,6 +780,11 @@ final class BackupManager {
                         "-cf", destination.path, "-C", home.path]
             for path in paths {
                 args.append(path.homeRelative!)
+            }
+            if includeModels,
+               let models = allPaths.first(where: { $0.id == "models" }),
+               let rel = models.homeRelative {
+                args.append(rel)
             }
             // Single model dirs for the "current model only" scope.
             args += extraHomePaths
