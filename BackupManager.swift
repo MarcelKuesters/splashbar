@@ -708,6 +708,11 @@ final class BackupManager {
                 appendLog("quarantine \(path.id) skipped: \(error.localizedDescription)")
             }
             do {
+                // The running SplashBar app itself writes into ~/.splashbar
+                // (state, log) and can recreate the directory between the
+                // quarantine and this rename — remove such a fresh copy so
+                // the staged directory can move in.
+                try? FileManager.default.removeItem(atPath: path.absolute)
                 try FileManager.default.moveItem(
                     atPath: staging.appendingPathComponent(path.id).path,
                     toPath: path.absolute)
