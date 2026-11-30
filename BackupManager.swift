@@ -768,7 +768,11 @@ final class BackupManager {
             }
             progress("tar")
             let home = FileManager.default.homeDirectoryForCurrentUser
-            var args = ["-cf", destination.path, "-C", home.path]
+            // bsdtar's pax format cannot archive sockets (the gateway's
+            // gateway.sock comes and goes) and chokes on some extended
+            // attributes — both would abort the whole export.
+            var args = ["--exclude", "*.sock", "--no-xattrs",
+                        "-cf", destination.path, "-C", home.path]
             for path in paths {
                 args.append(path.homeRelative!)
             }
