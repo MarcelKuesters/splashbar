@@ -744,6 +744,7 @@ final class BackupManager {
     /// Exports the protected paths (optionally including the model cache)
     /// as a TAR archive. `homeRelative` paths are archived relative to $HOME.
     func export(includeModels: Bool,
+                extraHomePaths: [String] = [],
                 to destination: URL,
                 isCancelled: @escaping () -> Bool = { false },
                 progress: @escaping (String) -> Void,
@@ -771,6 +772,8 @@ final class BackupManager {
             for path in paths {
                 args.append(path.homeRelative!)
             }
+            // Single model dirs for the "current model only" scope.
+            args += extraHomePaths
             let result = runCommand("/usr/bin/tar", args, isCancelled: isCancelled)
             let outcome: BackupOutcome
             if result.status == 0 {

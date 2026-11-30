@@ -202,9 +202,10 @@
 "backup.path.splash" = "Splash 服务器";
 "backup.path.models" = "语言模型";
 "export.title" = "导出状态";
-"export.confirm" = "在 ~/SplashBar-Backups 中创建完整状态（%1$@）的 TAR 归档吗？包含模型：+ %2$@（可重新下载）。根据大小，需要几分钟。";
-"export.start.withModels" = "导出（含模型）";
-"export.start.noModels" = "导出（不含模型）";
+"export.confirm" = "将完整状态（不含模型：%1$@）备份到 ~/SplashBar-Backups？选项：当前模型 + %2$@、所有模型 + %3$@（可重新下载）。根据范围需要几分钟。";
+"export.start.withModels" = "保存（所有模型，+ %s）";
+"export.start.noModels" = "保存（仅状态）";
+"export.start.current" = "保存（当前模型，+ %s）";
 "export.progress" = "正在创建状态 TAR 归档 …";
 "export.done" = "状态已导出到 %s";
 "snapshot.title" = "APFS 快照";

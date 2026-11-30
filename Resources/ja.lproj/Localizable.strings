@@ -202,9 +202,10 @@
 "backup.path.splash" = "Splash サーバー";
 "backup.path.models" = "言語モデル";
 "export.title" = "状態をエクスポート";
-"export.confirm" = "完全な状態（%1$@）の TAR アーカイブを ~/SplashBar-Backups に作成しますか？モデルを含む場合：+ %2$@（再ダウンロード可能）。サイズにより数分かります。";
-"export.start.withModels" = "エクスポート（モデルを含む）";
-"export.start.noModels" = "エクスポート（モデルなし）";
+"export.confirm" = "現在の全状態（モデルなし：%1$@）を ~/SplashBar-Backups にバックアップしますか？オプション：現在のモデル + %2$@、すべてのモデル + %3$@（再ダウンロード可能）。範囲によって数分かかります。";
+"export.start.withModels" = "保存（すべてのモデル、+ %s）";
+"export.start.noModels" = "保存（状態のみ）";
+"export.start.current" = "保存（現在のモデル、+ %s）";
 "export.progress" = "状態の TAR アーカイブを作成中 …";
 "export.done" = "状態を %s にエクスポートしました";
 "snapshot.title" = "APFS スナップショット";

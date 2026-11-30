@@ -2281,6 +2281,19 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             .sorted { $0.lastPathComponent > $1.lastPathComponent }
     }
 
+    /// The Hugging Face cache directory holding the configured model, if it
+    /// exists — e.g. .cache/huggingface/hub/models--unsloth--Qwen3.6-35B-A3B-GGUF.
+    /// The `:VARIANT` part of a model ID names a file inside the repo, not a
+    /// directory of its own.
+    func currentModelDirectoryURL() -> URL? {
+        let raw = settings.modelID
+        guard !raw.isEmpty else { return nil }
+        let repo = raw.components(separatedBy: ":").first ?? raw
+        let dir = currentModelCacheURL()
+            .appendingPathComponent("models--" + repo.replacingOccurrences(of: "/", with: "--"))
+        return FileManager.default.fileExists(atPath: dir.path) ? dir : nil
+    }
+
     /// The Hugging Face cache directory the server uses.
     func currentModelCacheURL() -> URL {
         URL(fileURLWithPath: expandedPath(settings.modelCacheDirectory))
@@ -2330,34 +2343,64 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let totalBytes = paths.reduce(Int64(0)) { $0 + folderSize(of: URL(fileURLWithPath: $1.absolute)) }
         let modelsBytes = paths.first(where: { $0.id == "models" })
             .map { folderSize(of: URL(fileURLWithPath: $0.absolute)) } ?? 0
+        let stateBytes = totalBytes - modelsBytes
+        let currentDir = currentModelDirectoryURL()
+        let currentBytes = currentDir.map { folderSize(of: $0) } ?? 0
 
         let confirm = NSAlert()
         confirm.messageText = tr("export.title")
-        confirm.informativeText = tr("export.confirm", formatBytes(Int(totalBytes)), formatBytes(Int(modelsBytes)))
-        confirm.addButton(withTitle: tr("export.start.withModels"))
+        confirm.informativeText = tr("export.confirm",
+                                     formatBytes(Int(stateBytes)),
+                                     formatBytes(Int(currentBytes)),
+                                     formatBytes(Int(modelsBytes)))
+        confirm.addButton(withTitle: tr("export.start.current", formatBytes(Int(currentBytes))))
+        confirm.addButton(withTitle: tr("export.start.withModels", formatBytes(Int(modelsBytes))))
         confirm.addButton(withTitle: tr("export.start.noModels"))
         confirm.addButton(withTitle: tr("settings.cancel"))
         let response = runClosableAlert(confirm)
-        guard response == .alertFirstButtonReturn || response == .alertSecondButtonReturn else { return }
-        let includeModels = response == .alertFirstButtonReturn
+
+        // What goes into the archive: state only, state + the model that is
+        // running right now (keeps the export self-contained at a sane size),
+        // or state + the whole cache. If the current model is not in the
+        // cache (custom path), fall back to state only.
+        let (exportModels, extraHomePaths): (Bool, [String])
+        switch response {
+        case .alertFirstButtonReturn:
+            if let dir = currentDir {
+                let home = FileManager.default.homeDirectoryForCurrentUser
+                let rel = dir.path.replacingOccurrences(of: home.path + "/", with: "")
+                (exportModels, extraHomePaths) = (false, [rel])
+            } else {
+                (exportModels, extraHomePaths) = (false, [])
+            }
+        case .alertSecondButtonReturn:
+            (exportModels, extraHomePaths) = (true, [])
+        case .alertThirdButtonReturn:
+            (exportModels, extraHomePaths) = (false, [])
+        default:
+            return
+        }
 
         let destination = modelBackupsDirectory()
             .appendingPathComponent("state-\(Int(Date().timeIntervalSince1970)).tar")
+        // What the bar actually has to fill: state plus whatever model scope
+        // was chosen. Counting the whole cache into "no models" would leave
+        // the bar stuck at ~25 %.
+        let archiveBytes = stateBytes
+            + (exportModels ? modelsBytes : (extraHomePaths.isEmpty ? 0 : currentBytes))
         setBackupRunning(true)
-        showBackupProgress(tr("export.progress"), totalBytes: totalBytes, destination: destination)
+        showBackupProgress(tr("export.progress"), totalBytes: archiveBytes, destination: destination)
 
         BackupManager.shared.export(
-            includeModels: includeModels,
+            includeModels: exportModels,
+            extraHomePaths: extraHomePaths,
             to: destination,
             isCancelled: { [weak self] in self?.isBackupCancelled() ?? false },
             progress: { _ in }
         ) { [weak self] result in
             guard let self else { return }
             self.setBackupRunning(false)
-            self.backupProgressPoller?.invalidate()
-            self.backupProgressPoller = nil
-            self.backupProgressSpinner?.stopAnimation(nil)
-            self.backupProgressSpinner?.isHidden = true
+            self.finishBackupProgressUI()
             if result.ok {
                 self.backupProgressText?.stringValue = tr("export.done", destination.path)
             } else {
@@ -2427,10 +2470,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         BackupManager.shared.manualSnapshot { [weak self] entry, healthy in
             guard let self else { return }
             self.setBackupRunning(false)
-            self.backupProgressPoller?.invalidate()
-            self.backupProgressPoller = nil
-            self.backupProgressSpinner?.stopAnimation(nil)
-            self.backupProgressSpinner?.isHidden = true
+            self.finishBackupProgressUI()
             if let entry {
                 self.backupProgressText?.stringValue = healthy
                     ? tr("snapshot.now.done", entry.name)
@@ -2486,10 +2526,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } completion: { [weak self] result in
             guard let self else { return }
             self.setBackupRunning(false)
-            self.backupProgressPoller?.invalidate()
-            self.backupProgressPoller = nil
-            self.backupProgressSpinner?.stopAnimation(nil)
-            self.backupProgressSpinner?.isHidden = true
+            self.finishBackupProgressUI()
             if result.ok {
                 self.backupProgressText?.stringValue = tr("restore.done", result.detail)
             } else {
@@ -2528,6 +2565,19 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return tr(failure, result.output.isEmpty ? unknown : result.output)
         }
         return success
+    }
+
+    /// Finalizes the shared progress window when a job finished: stops the
+    /// spinner, kills the poller and fills the bar to 100 %, so a finished
+    /// job never looks stuck at the last polled percentage.
+    private func finishBackupProgressUI() {
+        backupProgressPoller?.invalidate()
+        backupProgressPoller = nil
+        backupProgressSpinner?.stopAnimation(nil)
+        backupProgressSpinner?.isHidden = true
+        if let bar = backupProgressBar, !bar.isIndeterminate {
+            bar.doubleValue = bar.maxValue
+        }
     }
 
     /// The shared progress window for backup and restore. `totalBytes` of
