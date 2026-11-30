@@ -227,6 +227,8 @@
 "restore.step.swap" = "正在从快照放入 %s …";
 "restore.done" = "已恢复：%s。Hermes 和 Splash 已重新运行。";
 "restore.error.snapshot" = "恢复失败：%s。详情见备份日志。";
+"restore.error.mount" = "恢复失败：无法挂载快照。请在系统设置 → 隐私与安全性中授予 SplashBar 完全磁盘访问权限，然后重启应用。";
 "restore.error.none.anchor" = "尚未设置“上次正常状态”锚点。两个服务健康后，计时器会自动设置。";
 "setup.backup.title" = "Hermes 备份：自检失败";
 "setup.backup.fail" = "APFS 自检失败——（暂时）无法创建快照。详情见备份日志。快照仅在真实 APFS 上可用（不支持虚拟磁盘的虚拟机）。";
+

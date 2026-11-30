@@ -231,6 +231,8 @@ Der Vorgang läuft; bitte warte, bis er abgeschlossen ist.";
 "restore.step.swap" = "Lege %s aus dem Snapshot ein …";
 "restore.done" = "Wiederhergestellt: %s. Hermes und Splash laufen wieder.";
 "restore.error.snapshot" = "Wiederherstellung fehlgeschlagen: %s. Details im Backup-Log.";
+"restore.error.mount" = "Wiederherstellung fehlgeschlagen: Der Snapshot konnte nicht gemountet werden. Gib SplashBar in Systemeinstellungen → Datenschutz & Sicherheit → Vollzugriff neu und starte die App neu.";
 "restore.error.none.anchor" = "Noch kein „zuletzt bekannt gut“-Anker gesetzt. Der Timer legt ihn an, sobald beide Services gesund sind.";
 "setup.backup.title" = "Hermes-Backup: Selbsttest fehlgeschlagen";
 "setup.backup.fail" = "Der APFS-Selbsttest ist fehlgeschlagen — Snapshots können (noch) nicht angelegt werden. Details im Backup-Log. Snapshots funktionieren nur auf echtem APFS (keine VM mit virtuellen Festplatten).";
+

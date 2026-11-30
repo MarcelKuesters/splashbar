@@ -316,11 +316,40 @@ final class BackupManager {
             "/bin/launchctl",
             ["asuser", "\(uid)", "/sbin/mount_apfs",
              "-s", name, "/System/Volumes/Data", mountPoint.path])
-        guard result.status == 0 else {
-            appendLog("mount failed: \(result.output.trimmingCharacters(in: .whitespacesAndNewlines))")
+        if result.status == 0 { return mountPoint.path }
+        appendLog("mount (direct) failed: " +
+                  result.output.trimmingCharacters(in: .whitespacesAndNewlines))
+        // Fall back to a short-lived launchd job: the mount then runs fully
+        // detached from the app process, so its TCC status does not depend
+        // on the app's Full Disk Access grant (which an ad-hoc re-sign
+        // after every update would otherwise invalidate).
+        let label = "local.splashbar.mount"
+        _ = runCommand("/bin/launchctl", ["remove", label])
+        let submit = runCommand("/bin/launchctl",
+                                ["submit", "-l", label, "--",
+                                 "/sbin/mount_apfs", "-s", name,
+                                 "/System/Volumes/Data", mountPoint.path])
+        guard submit.status == 0 else {
+            appendLog("mount (launchd submit) failed: " +
+                      submit.output.trimmingCharacters(in: .whitespacesAndNewlines))
             return nil
         }
-        return mountPoint.path
+        for _ in 0..<40 {
+            if isMounted(mountPoint.path) { break }
+            usleep(250_000)
+        }
+        _ = runCommand("/bin/launchctl", ["remove", label])
+        if isMounted(mountPoint.path) { return mountPoint.path }
+        appendLog("mount failed: launchd job did not mount the snapshot")
+        return nil
+    }
+
+    /// True when the path is a mounted read-only filesystem (i.e. our
+    /// snapshot mount point is actually mounted).
+    private func isMounted(_ path: String) -> Bool {
+        var fs = statfs()
+        guard statfs(path, &fs) == 0 else { return false }
+        return fs.f_flags & UInt32(MNT_RDONLY) != 0
     }
 
     func unmountSnapshot() {

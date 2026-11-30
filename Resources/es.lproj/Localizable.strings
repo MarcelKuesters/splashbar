@@ -227,6 +227,8 @@ La operación está en curso; espera a que termine.";
 "restore.step.swap" = "Colocando %s desde la instantánea …";
 "restore.done" = "Restaurado: %s. Hermes y Splash vuelven a funcionar.";
 "restore.error.snapshot" = "Error al restaurar: %s. Consulta el registro de copias.";
+"restore.error.mount" = "Error al restaurar: no se pudo montar la instantánea. Concede Acceso total al disco a SplashBar en Ajustes del Sistema → Privacidad y seguridad y reinicia la app.";
 "restore.error.none.anchor" = "Todavía no hay anclaje de «último buen estado». El temporizador lo fija en cuanto ambos servicios están sanos.";
 "setup.backup.title" = "Copia de Hermes: auto-prueba fallida";
 "setup.backup.fail" = "La auto-prueba APFS falló — no se pueden (todavía) crear instantáneas. Consulta el registro de copias. Las instantáneas solo funcionan en APFS real (no en VMs con discos virtuales).";
+

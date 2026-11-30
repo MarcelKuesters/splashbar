@@ -2576,6 +2576,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self.finishBackupProgressUI()
             if result.ok {
                 self.backupProgressText?.stringValue = tr("restore.done", result.detail)
+            } else if result.detail.contains("mount") {
+                self.backupProgressText?.stringValue = tr("restore.error.mount")
             } else {
                 self.backupProgressText?.stringValue = tr("restore.error.snapshot", result.detail)
             }
