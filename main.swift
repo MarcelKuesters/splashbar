@@ -994,7 +994,18 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         _ = add(menu, tr("menu.backup.snapshot"), #selector(snapshotList))
         _ = add(menu, tr("menu.backup.now"), #selector(backupNow))
         _ = add(menu, tr("menu.backup.state"), #selector(exportState))
-        _ = add(menu, tr("menu.backup.log"), #selector(showBackupLog))
+        // "Backup-Log" submenu: show and clear the backup log, mirroring the
+        // server-log submenu above.
+        let backupLogItem = NSMenuItem(title: tr("menu.backup.log"), action: nil, keyEquivalent: "")
+        let backupLogMenu = NSMenu(title: tr("menu.backup.log"))
+        let openBackupLogItem = NSMenuItem(title: tr("menu.log.open"), action: #selector(showBackupLog), keyEquivalent: "")
+        openBackupLogItem.target = self
+        backupLogMenu.addItem(openBackupLogItem)
+        let clearBackupLogItem = NSMenuItem(title: tr("backup.log.clear"), action: #selector(clearBackupLog(_:)), keyEquivalent: "")
+        clearBackupLogItem.target = self
+        backupLogMenu.addItem(clearBackupLogItem)
+        backupLogItem.submenu = backupLogMenu
+        menu.addItem(backupLogItem)
         _ = add(menu, tr("menu.download"), #selector(downloadModel))
         _ = add(menu, tr("menu.settings"), #selector(configure))
         versionItem = add(menu, tr("menu.version"), #selector(chooseSplashVersion))
