@@ -2254,6 +2254,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var backupCancelled = false
     private var backupProgressWindow: NSWindow?
     private var backupProgressText: NSTextField?
+    private var backupLogTextView: NSTextView?
     private var backupProgressBar: NSProgressIndicator?
     private var backupProgressSpinner: NSProgressIndicator?
     private var backupCancelButton: NSButton?
@@ -2512,17 +2513,44 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         )
         window.title = tr("snapshot.log.title")
         window.isReleasedWhenClosed = false
-        let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 680, height: 440))
+        let scroll = NSScrollView(frame: NSRect(x: 0, y: 32, width: 680, height: 408))
         scroll.hasVerticalScroller = true
+        scroll.autoresizingMask = [.width, .height]
         let textView = NSTextView(frame: scroll.bounds)
         textView.isEditable = false
+        textView.isRichText = false
         textView.font = NSFont.monospacedSystemFont(ofSize: 11, weight: .regular)
         textView.string = BackupManager.shared.readLog()
         scroll.documentView = textView
-        window.contentView = scroll
+        backupLogTextView = textView
+
+        let button = NSButton(frame: NSRect(x: 556, y: 6, width: 116, height: 24))
+        button.bezelStyle = .rounded
+        button.title = tr("backup.log.clear")
+        button.target = self
+        button.action = #selector(clearBackupLog(_:))
+        button.autoresizingMask = [.minXMargin, .minYMargin]
+
+        let content = NSView(frame: NSRect(x: 0, y: 0, width: 680, height: 440))
+        content.addSubview(scroll)
+        content.addSubview(button)
+        window.contentView = content
         window.center()
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
+    }
+
+    /// Clears the backup log after a confirmation so fresh errors are easy
+    /// to follow in the log window.
+    @objc private func clearBackupLog(_ sender: Any?) {
+        let confirm = NSAlert()
+        confirm.messageText = tr("backup.log.clear")
+        confirm.informativeText = tr("backup.log.clear.confirm")
+        confirm.addButton(withTitle: tr("backup.log.clear"))
+        confirm.addButton(withTitle: tr("settings.cancel"))
+        guard runClosableAlert(confirm) == .alertFirstButtonReturn else { return }
+        BackupManager.shared.clearLog()
+        backupLogTextView?.string = ""
     }
 
     /// Shared restore flow: confirmation dialog, progress window, result.

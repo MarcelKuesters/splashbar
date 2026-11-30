@@ -193,6 +193,8 @@
 "menu.backup.now" = "今すぐスナップショット作成";
 "menu.backup.state" = "状態をエクスポート…";
 "menu.backup.log" = "バックアップログ…";
+"backup.log.clear" = "ログを消去";
+"backup.log.clear.confirm" = "バックアップログ全体を消去しますか？以前のエントリは失われます。";
 "backup.age.now" = "たった今";
 "backup.age.minutes" = "%d 分前";
 "backup.age.hours" = "%d 時間前";

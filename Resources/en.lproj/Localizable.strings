@@ -197,6 +197,8 @@ The operation is in progress; please wait until it is finished.";
 "menu.backup.now" = "Create snapshot now";
 "menu.backup.state" = "Export state…";
 "menu.backup.log" = "Backup log…";
+"backup.log.clear" = "Clear Log";
+"backup.log.clear.confirm" = "Really clear the whole backup log? Old entries will be gone.";
 "backup.age.now" = "just now";
 "backup.age.minutes" = "%d min ago";
 "backup.age.hours" = "%d h ago";

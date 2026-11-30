@@ -197,6 +197,8 @@ Der Vorgang läuft; bitte warte, bis er abgeschlossen ist.";
 "menu.backup.now" = "Jetzt Snapshot anlegen";
 "menu.backup.state" = "Zustand sichern…";
 "menu.backup.log" = "Backup-Log…";
+"backup.log.clear" = "Log löschen";
+"backup.log.clear.confirm" = "Wirklich das gesamte Backup-Log löschen? Alte Einträge sind danach weg.";
 "backup.age.now" = "gerade eben";
 "backup.age.minutes" = "vor %d Min.";
 "backup.age.hours" = "vor %d Std.";

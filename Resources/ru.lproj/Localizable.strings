@@ -193,6 +193,8 @@
 "menu.backup.now" = "Создать снимок сейчас";
 "menu.backup.state" = "Экспорт состояния…";
 "menu.backup.log" = "Журнал резервных копий…";
+"backup.log.clear" = "Очистить журнал";
+"backup.log.clear.confirm" = "Действительно очистить весь журнал резервного копирования? Старые записи будут удалены.";
 "backup.age.now" = "только что";
 "backup.age.minutes" = "%d мин назад";
 "backup.age.hours" = "%d ч назад";

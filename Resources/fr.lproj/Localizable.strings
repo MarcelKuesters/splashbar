@@ -193,6 +193,8 @@ L'opération est en cours ; veuillez attendre qu'elle soit terminée.";
 "menu.backup.now" = "Créer un instantané maintenant";
 "menu.backup.state" = "Exporter l’état…";
 "menu.backup.log" = "Journal de sauvegarde…";
+"backup.log.clear" = "Effacer le journal";
+"backup.log.clear.confirm" = "Effacer vraiment tout le journal de sauvegarde ? Les anciennes entrées seront perdues.";
 "backup.age.now" = "à l’instant";
 "backup.age.minutes" = "il y a %d min";
 "backup.age.hours" = "il y a %d h";

@@ -193,6 +193,8 @@ La operación está en curso; espera a que termine.";
 "menu.backup.now" = "Crear instantánea ahora";
 "menu.backup.state" = "Exportar estado…";
 "menu.backup.log" = "Registro de copias…";
+"backup.log.clear" = "Borrar registro";
+"backup.log.clear.confirm" = "¿Borrar realmente todo el registro de copias? Las entradas antiguas se perderán.";
 "backup.age.now" = "ahora mismo";
 "backup.age.minutes" = "hace %d min";
 "backup.age.hours" = "hace %d h";

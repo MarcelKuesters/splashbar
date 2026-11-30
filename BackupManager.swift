@@ -180,6 +180,11 @@ final class BackupManager {
         (try? String(contentsOf: logURL, encoding: .utf8)) ?? ""
     }
 
+    /// Truncates the backup log (user-initiated, to follow fresh errors).
+    func clearLog() {
+        try? "".write(to: logURL, atomically: true, encoding: .utf8)
+    }
+
     /// The protected paths that exist on this machine right now.
     func protectedPaths() -> [ProtectedPath] {
         let home = FileManager.default.homeDirectoryForCurrentUser.path

@@ -193,6 +193,8 @@
 "menu.backup.now" = "立即创建快照";
 "menu.backup.state" = "导出状态…";
 "menu.backup.log" = "备份日志…";
+"backup.log.clear" = "清除日志";
+"backup.log.clear.confirm" = "确定要清除整个备份日志吗？旧条目将丢失。";
 "backup.age.now" = "刚刚";
 "backup.age.minutes" = "%d 分钟前";
 "backup.age.hours" = "%d 小时前";
