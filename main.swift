@@ -2587,15 +2587,21 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     /// Finalizes the shared progress window when a job finished: stops the
-    /// spinner, kills the poller and fills the bar to 100 %, so a finished
-    /// job never looks stuck at the last polled percentage.
+    /// spinner, kills the poller and clears the bar — a determinate bar is
+    /// filled to 100 %, an indeterminate one is hidden (a frozen indeterminate
+    /// sliver would otherwise look like a stuck job).
     private func finishBackupProgressUI() {
         backupProgressPoller?.invalidate()
         backupProgressPoller = nil
         backupProgressSpinner?.stopAnimation(nil)
         backupProgressSpinner?.isHidden = true
-        if let bar = backupProgressBar, !bar.isIndeterminate {
-            bar.doubleValue = bar.maxValue
+        if let bar = backupProgressBar {
+            if bar.isIndeterminate {
+                bar.stopAnimation(nil)
+                bar.isHidden = true
+            } else {
+                bar.doubleValue = bar.maxValue
+            }
         }
     }
 
