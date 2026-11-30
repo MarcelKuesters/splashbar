@@ -234,7 +234,11 @@ final class BackupManager {
         var entries: [SnapshotEntry] = []
         var uuid: String?
         for line in result.output.split(separator: "\n") {
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            // diskutil prefixes continuation lines with "|   "; trimming
+            // whitespace alone keeps the pipe and hides every "Name:" line
+            // except the last block's — which made the list show one entry.
+            let trimmed = line.trimmingCharacters(
+                in: CharacterSet(charactersIn: "|").union(.whitespaces))
             if trimmed.hasPrefix("+-- ") {
                 uuid = trimmed.dropFirst(4).trimmingCharacters(in: .whitespaces)
             } else if trimmed.hasPrefix("Name:"), let uuid {
