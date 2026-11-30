@@ -5,6 +5,9 @@
 "context.auto" = "Automatisch";
 "menu.chat" = "Chat im Browser öffnen";
 "menu.log" = "Protokoll anzeigen";
+"menu.log.clear.confirm" = "Wirklich das Splash-Protokoll leeren? Der Server schreibt weiter in dieselbe Datei, es gehen nur die alten Zeilen verloren.";
+"menu.log.clear" = "Protokoll löschen";
+"menu.log.open" = "Anzeigen …";
 "menu.quit" = "SplashBar beenden";
 "menu.restart" = "Neu starten";
 "menu.settings" = "Einstellungen …";
@@ -232,6 +235,7 @@ Der Vorgang läuft; bitte warte, bis er abgeschlossen ist.";
 "restore.done" = "Wiederhergestellt: %s. Hermes und Splash laufen wieder.";
 "restore.error.snapshot" = "Wiederherstellung fehlgeschlagen: %s. Details im Backup-Log.";
 "restore.error.mount.detail" = "Technische Details im Backup-Log.";
+"restore.error.mount.title" = "Wiederherstellung fehlgeschlagen: Berechtigung fehlt";
 "restore.error.mount" = "Die Wiederherstellung ist fehlgeschlagen, weil SplashBar nicht auf den Snapshot zugreifen durfte (nach jedem App-Update muss macOS die Berechtigung neu bestätigen — das ist kein schwerwiegendes Sicherheitsrisiko, sondern nur ein Laufwerk-Lesezugriff).
 
 So behebst du es:

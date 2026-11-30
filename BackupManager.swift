@@ -158,7 +158,7 @@ final class BackupManager {
         }
     }
 
-    private func appendLog(_ line: String) {
+    func appendLog(_ line: String) {
         let stamp = ISO8601DateFormatter().string(from: Date())
         let text = "\(stamp) \(line)\n"
         do {

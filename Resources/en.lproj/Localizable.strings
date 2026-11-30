@@ -5,6 +5,9 @@
 "context.auto" = "Auto";
 "menu.chat" = "Open chat in browser";
 "menu.log" = "Show log";
+"menu.log.clear.confirm" = "Really empty the Splash log? The server keeps writing to the same file; only the old lines are lost.";
+"menu.log.clear" = "Clear Log";
+"menu.log.open" = "Show …";
 "menu.quit" = "Quit SplashBar";
 "menu.restart" = "Restart";
 "menu.settings" = "Settings …";
@@ -232,6 +235,7 @@ The operation is in progress; please wait until it is finished.";
 "restore.done" = "Restored: %s. Hermes and Splash are running again.";
 "restore.error.snapshot" = "Restore failed: %s. See the backup log for details.";
 "restore.error.mount.detail" = "Technical details are in the backup log.";
+"restore.error.mount.title" = "Restore failed: permission missing";
 "restore.error.mount" = "The restore failed because SplashBar was not allowed to access the snapshot (after every app update, macOS re-checks this permission — this is not a serious security risk, just read access to your own drive).
 
 How to fix it:

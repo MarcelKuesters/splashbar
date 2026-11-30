@@ -5,6 +5,9 @@
 "context.auto" = "Automatique";
 "menu.chat" = "Ouvrir le chat dans le navigateur";
 "menu.log" = "Afficher le journal";
+"menu.log.clear.confirm" = "Vider vraiment le journal Splash ? Le serveur continue d'écrire dans le même fichier ; seules les anciennes lignes sont perdues.";
+"menu.log.clear" = "Effacer le journal";
+"menu.log.open" = "Afficher …";
 "menu.quit" = "Quitter SplashBar";
 "menu.restart" = "Redémarrer";
 "menu.settings" = "Réglages …";
@@ -228,6 +231,7 @@ L'opération est en cours ; veuillez attendre qu'elle soit terminée.";
 "restore.done" = "Restauré : %s. Hermes et Splash fonctionnent à nouveau.";
 "restore.error.snapshot" = "Échec de la restauration : %s. Voir le journal de sauvegarde.";
 "restore.error.mount.detail" = "Les détails techniques sont dans le journal de sauvegarde.";
+"restore.error.mount.title" = "Restauration échouée : autorisation manquante";
 "restore.error.mount" = "La restauration a échoué : SplashBar n'était pas autorisée à accéder au snapshot (après chaque mise à jour de l'app, macOS redemande cette autorisation — ce n'est pas un risque de sécurité grave, juste un accès en lecture à votre propre disque).
 
 Pour corriger :

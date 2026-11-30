@@ -979,7 +979,17 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         restartItem = add(menu, tr("menu.restart"), #selector(restart))
         menu.addItem(.separator())
         _ = add(menu, tr("menu.chat"), #selector(openChat))
-        _ = add(menu, tr("menu.log"), #selector(openLog))
+        // "Protokoll" submenu: show and clear the server log.
+        let logItem = NSMenuItem(title: tr("menu.log"), action: nil, keyEquivalent: "")
+        let logMenu = NSMenu(title: tr("menu.log"))
+        let openLogItem = NSMenuItem(title: tr("menu.log.open"), action: #selector(openLog), keyEquivalent: "")
+        openLogItem.target = self
+        logMenu.addItem(openLogItem)
+        let clearLogItem = NSMenuItem(title: tr("menu.log.clear"), action: #selector(clearServerLog), keyEquivalent: "")
+        clearLogItem.target = self
+        logMenu.addItem(clearLogItem)
+        logItem.submenu = logMenu
+        menu.addItem(logItem)
         backupKnownGoodItem = add(menu, tr("menu.backup.knowngood"), #selector(restoreKnownGood))
         _ = add(menu, tr("menu.backup.snapshot"), #selector(snapshotList))
         _ = add(menu, tr("menu.backup.now"), #selector(backupNow))
@@ -1211,6 +1221,25 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc func openLog() {
         NSWorkspace.shared.open(URL(fileURLWithPath: expandedPath(settings.logPath)))
+    }
+
+    /// Empties the Splash server log. Truncates in place (not delete) so the
+    /// running launchd job keeps writing into the same file.
+    @objc func clearServerLog() {
+        let alert = NSAlert()
+        alert.messageText = tr("menu.log.clear")
+        alert.informativeText = tr("menu.log.clear.confirm")
+        alert.addButton(withTitle: tr("backup.log.clear"))
+        alert.addButton(withTitle: tr("settings.cancel"))
+        guard runClosableAlert(alert) == .alertFirstButtonReturn else { return }
+        let path = expandedPath(settings.logPath)
+        if let fh = FileHandle(forWritingAtPath: path) {
+            try? fh.truncate(atOffset: 0)
+            try? fh.close()
+        } else {
+            FileManager.default.createFile(atPath: path, contents: nil)
+        }
+        BackupManager.shared.appendLog("server log cleared")
     }
 
     @objc func configure() {
@@ -2577,7 +2606,13 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if result.ok {
                 self.backupProgressText?.stringValue = tr("restore.done", result.detail)
             } else if result.detail.contains("mount") {
-                self.backupProgressText?.stringValue = tr("restore.error.mount")
+                // The full step-by-step guidance does not fit the progress
+                // window's label — show it as a real dialog instead.
+                self.backupProgressText?.stringValue = tr("restore.error.mount.detail")
+                let alert = NSAlert()
+                alert.messageText = tr("restore.error.mount.title")
+                alert.informativeText = tr("restore.error.mount")
+                self.runClosableAlert(alert)
             } else {
                 self.backupProgressText?.stringValue = tr("restore.error.snapshot", result.detail)
             }

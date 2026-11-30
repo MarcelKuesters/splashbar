@@ -5,6 +5,9 @@
 "context.auto" = "自动";
 "menu.chat" = "在浏览器中打开聊天";
 "menu.log" = "查看日志";
+"menu.log.clear.confirm" = "确定要清空 Splash 日志吗？服务器会继续写入同一个文件，只丢失旧行。";
+"menu.log.clear" = "清除日志";
+"menu.log.open" = "显示 …";
 "menu.quit" = "退出SplashBar";
 "menu.restart" = "重启";
 "menu.settings" = "设置…";
@@ -228,6 +231,7 @@
 "restore.done" = "已恢复：%s。Hermes 和 Splash 已重新运行。";
 "restore.error.snapshot" = "恢复失败：%s。详情见备份日志。";
 "restore.error.mount.detail" = "技术详情见备份日志。";
+"restore.error.mount.title" = "恢复失败：缺少权限";
 "restore.error.mount" = "恢复失败：SplashBar 无权访问快照（每次应用更新后，macOS 都会重新检查此权限——这并不是严重的安全风险，只是读取自己磁盘的权限）。
 
 解决方法：

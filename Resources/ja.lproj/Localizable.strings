@@ -5,6 +5,9 @@
 "context.auto" = "自動";
 "menu.chat" = "ブラウザでチャットを開く";
 "menu.log" = "ログを表示";
+"menu.log.clear.confirm" = "Splash のログを本当に空にしますか？サーバーは同じファイルに書き込みを続けます。古い行が失われるだけです。";
+"menu.log.clear" = "ログを消去";
+"menu.log.open" = "表示 …";
 "menu.quit" = "SplashBarを終了";
 "menu.restart" = "再起動";
 "menu.settings" = "設定…";
@@ -228,6 +231,7 @@
 "restore.done" = "復元しました：%s。Hermes と Splash が再び動作しています。";
 "restore.error.snapshot" = "復元失敗：%s。詳細はバックアップログを参照してください。";
 "restore.error.mount.detail" = "技術的な詳細はバックアップログにあります。";
+"restore.error.mount.title" = "復元に失敗しました：権限がありません";
 "restore.error.mount" = "復元に失敗しました。SplashBar がスナップショットにアクセスできませんでした（アプリの更新後、macOS はこの権限を再確認します。セキュリティ上の重大なリスクではなく、自分のディスクへの読み取りアクセスです）。
 
 解決方法:

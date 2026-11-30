@@ -5,6 +5,9 @@
 "context.auto" = "Automático";
 "menu.chat" = "Abrir el chat en el navegador";
 "menu.log" = "Mostrar registro";
+"menu.log.clear.confirm" = "¿Vaciar de verdad el registro de Splash? El servidor sigue escribiendo en el mismo archivo; solo se pierden las líneas antiguas.";
+"menu.log.clear" = "Borrar registro";
+"menu.log.open" = "Mostrar …";
 "menu.quit" = "Salir de SplashBar";
 "menu.restart" = "Reiniciar";
 "menu.settings" = "Ajustes …";
@@ -228,6 +231,7 @@ La operación está en curso; espera a que termine.";
 "restore.done" = "Restaurado: %s. Hermes y Splash vuelven a funcionar.";
 "restore.error.snapshot" = "Error al restaurar: %s. Consulta el registro de copias.";
 "restore.error.mount.detail" = "Los detalles técnicos están en el registro de copias de seguridad.";
+"restore.error.mount.title" = "Restauración fallida: falta permiso";
 "restore.error.mount" = "La restauración falló porque SplashBar no tenía permiso para acceder a la instantánea (tras cada actualización de la app, macOS vuelve a pedir esta autorización — no es un riesgo de seguridad grave, solo es acceso de lectura a tu propio disco).
 
 Cómo solucionarlo:
