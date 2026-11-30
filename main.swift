@@ -2281,17 +2281,35 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             .sorted { $0.lastPathComponent > $1.lastPathComponent }
     }
 
+    /// The Hugging Face cache directories needed to serve the configured
+    /// model: the model repo itself and — because Splash uses the DFlash2
+    /// draft for speculative decoding — the family's draft repo
+    /// (incoai/<family>-DFlash2), if it is in the cache. The `:VARIANT`
+    /// part of a model ID names a file inside the repo, not a directory.
+    func currentModelScopeURLs() -> [URL] {
+        let raw = settings.modelID
+        guard !raw.isEmpty else { return [] }
+        let repo = raw.components(separatedBy: ":").first ?? raw
+        let cache = currentModelCacheURL()
+        var dirs = [cache.appendingPathComponent(
+            "models--" + repo.replacingOccurrences(of: "/", with: "--"))]
+        // The draft lives in its own repo, named after the REPORTED family
+        // (see draftFamilyOverrides — Ternary-Bonsai maps to Qwen3.8-27B).
+        let family = draftFamilyOverrides[familyName(of: raw)] ?? familyName(of: raw)
+        let draft = cache.appendingPathComponent(
+            "models--incoai--\(family)-DFlash2")
+        if FileManager.default.fileExists(atPath: draft.path) {
+            dirs.append(draft)
+        }
+        return dirs.filter { FileManager.default.fileExists(atPath: $0.path) }
+    }
+
     /// The Hugging Face cache directory holding the configured model, if it
     /// exists — e.g. .cache/huggingface/hub/models--unsloth--Qwen3.6-35B-A3B-GGUF.
     /// The `:VARIANT` part of a model ID names a file inside the repo, not a
     /// directory of its own.
     func currentModelDirectoryURL() -> URL? {
-        let raw = settings.modelID
-        guard !raw.isEmpty else { return nil }
-        let repo = raw.components(separatedBy: ":").first ?? raw
-        let dir = currentModelCacheURL()
-            .appendingPathComponent("models--" + repo.replacingOccurrences(of: "/", with: "--"))
-        return FileManager.default.fileExists(atPath: dir.path) ? dir : nil
+        currentModelScopeURLs().first
     }
 
     /// The Hugging Face cache directory the server uses.
@@ -2344,8 +2362,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let modelsBytes = paths.first(where: { $0.id == "models" })
             .map { folderSize(of: URL(fileURLWithPath: $0.absolute)) } ?? 0
         let stateBytes = totalBytes - modelsBytes
-        let currentDir = currentModelDirectoryURL()
-        let currentBytes = currentDir.map { folderSize(of: $0) } ?? 0
+        let modelDirs = currentModelScopeURLs()
+        let currentBytes = modelDirs.reduce(Int64(0)) { $0 + folderSize(of: $1) }
 
         let confirm = NSAlert()
         confirm.messageText = tr("export.title")
@@ -2360,19 +2378,20 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let response = runClosableAlert(confirm)
 
         // What goes into the archive: state only, state + the model that is
-        // running right now (keeps the export self-contained at a sane size),
-        // or state + the whole cache. If the current model is not in the
-        // cache (custom path), fall back to state only.
+        // running right now together with its DFlash2 draft (keeps the
+        // export self-contained at a sane size — without the draft Splash
+        // serves the model without speculative decoding), or state + the
+        // whole cache. If the current model is not in the cache (custom
+        // path), fall back to state only.
         let (exportModels, extraHomePaths): (Bool, [String])
         switch response {
         case .alertFirstButtonReturn:
-            if let dir = currentDir {
-                let home = FileManager.default.homeDirectoryForCurrentUser
-                let rel = dir.path.replacingOccurrences(of: home.path + "/", with: "")
-                (exportModels, extraHomePaths) = (false, [rel])
-            } else {
-                (exportModels, extraHomePaths) = (false, [])
+            let home = FileManager.default.homeDirectoryForCurrentUser
+            let rels = modelDirs.compactMap { dir -> String? in
+                guard dir.path.hasPrefix(home.path + "/") else { return nil }
+                return String(dir.path.dropFirst(home.path.count + 1))
             }
+            (exportModels, extraHomePaths) = (false, rels)
         case .alertSecondButtonReturn:
             (exportModels, extraHomePaths) = (true, [])
         case .alertThirdButtonReturn:
