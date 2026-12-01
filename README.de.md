@@ -24,8 +24,30 @@ Systemsprache und sind in sieben Sprachen lokalisiert (de, en, fr, es, ja, zh, r
 
 ![Das SplashBar-Menü](docs/menu.png)
 
+## Warum es SplashBar überhaupt gibt
+
+SplashBar ist aus der täglichen Arbeit mit dem **Hermes-Agenten** entstanden —
+gebaut, um mit **Splash** als lokalem Inferenzserver ein stabiles Gespann zu
+bilden. Der Grund: Hermes' eigene Backup-Funktion hat mich nicht überzeugt,
+und wenn mal eine Python-venv-Umgebung zerschossen war oder der Agent in
+einer LLM-Schleife festhing, war die manuelle Wiederherstellung schlicht zu
+langsam. Im Notfall zählt jede Minute — SplashBar drückt die Wiederherstellung
+auf Sekunden, damit aus einem Vorfall kaum Produktionsausfall wird.
+
+Falls der Hermes-Agent mal *komplett* hinüber sein sollte: Splash läuft
+weiter und der **Notfall-Chat im Browser** übernimmt — damit lässt sich
+sogar der Agent mit seiner eigenen Hilfe reparieren. Zusammen ergibt das
+einen soliden lokalen Agenten, der mit Qwen 3.8 27B tägliche Aufgaben nicht
+mehr dümmer erledigt als nötig. :-)
+
 ## Was sie leistet
 
+- Ist der Sicherheitsgurt für den **Hermes-Agenten**: stündliche
+  APFS-Snapshots, Wiederherstellung per Klick in Sekunden — genau das, was
+  mir bei Hermes' eigener Backup-Funktion gefehlt hat (kaputte
+  Python-venvs, ewige manuelle Fummelei im Notfall)
+- Notfall-Doppelboden: läuft Hermes gar nicht mehr, bleibt Splash stehen
+  und der Browser-Notfall-Chat hilft beim Wiederaufsetzen
 - Zeigt den Zustand des Splash-Servers in der Menüleiste
   (● grün = serving, blau = idle, orange = Modell wird geladen, grau = gestoppt)
 - Liest den echten Speicherbezug über `footprint(1)` — das Modell liegt in

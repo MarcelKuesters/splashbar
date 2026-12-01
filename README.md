@@ -22,8 +22,28 @@ seven languages (de, en, fr, es, ja, zh, ru).
 
 ![The SplashBar menu](docs/menu.png)
 
+## Why SplashBar exists at all
+
+SplashBar grew out of daily work with the **Hermes agent** — built to form a
+stable pair with **Splash** as the local inference server. The reason:
+Hermes' own backup feature didn't convince me, and when a Python-venv
+environment got shot or the agent was stuck in an LLM loop, manual recovery
+was simply too slow. In an emergency every minute counts — SplashBar cuts
+recovery down to seconds, so an incident barely becomes production downtime.
+
+If the Hermes agent should ever be *completely* broken: Splash keeps running
+and the **emergency chat in the browser** takes over — you can even use it to
+repair the agent with its own help. Together that makes a solid local agent
+that, with Qwen 3.8 27B, is no longer too dumb to handle my daily tasks. :-)
+
 ## What it does
 
+- Is the safety belt for the **Hermes agent**: hourly APFS snapshots,
+  one-click recovery in seconds — exactly what I was missing in Hermes' own
+  backup feature (broken Python venvs, endless manual fiddling in an
+  emergency)
+- Emergency fallback: if Hermes stops working entirely, Splash stays up and
+  the browser emergency chat helps you get back on your feet
 - Shows the Splash server state in the menu bar (● green = serving, blue = idle,
   orange = loading model, gray = stopped)
 - Reads the real memory footprint via `footprint(1)` — the model lives in
