@@ -5,6 +5,9 @@
 "context.auto" = "Automático";
 "menu.chat" = "Abrir el chat en el navegador";
 "menu.log" = "Mostrar registro";
+"menu.log.clear.confirm" = "¿Vaciar de verdad el registro de Splash? El servidor sigue escribiendo en el mismo archivo; solo se pierden las líneas antiguas.";
+"menu.log.clear" = "Borrar registro";
+"menu.log.open" = "Mostrar …";
 "menu.quit" = "Salir de SplashBar";
 "menu.restart" = "Reiniciar";
 "menu.settings" = "Ajustes …";
@@ -127,30 +130,18 @@ La operación está en curso; espera a que termine.";
 "version.cancelconfirm.keep" = "Continuar descargando";
 "version.cancelling" = "Interrumpiendo la descarga y eliminando el directorio …";
 "version.cancelled" = "La descarga de Splash %1$@ se interrumpió. Se eliminaron los archivos creados y el directorio ~/.splashbar/splash-versions/%1$@. La versión de Splash previamente activa sigue seleccionada.";
-"menu.backup" = "Copiar modelo…";
-"menu.restore" = "Restaurar modelo…";
 "settings.field.modelcache" = "Carpeta de la caché de modelos";
-"backup.title" = "Copiar el modelo";
-"backup.confirm" = "¿Copiar %1$@ de archivos del modelo a un archivo de copia de seguridad en ~/SplashBar-Backups? La caché actual en %2$s permanece sin cambios. Esto tarda unos minutos y necesita unos %1$@ de espacio libre.";
-"backup.start" = "Copiar";
-"backup.progress" = "Creando el archivo de copia de seguridad de «%s» …";
 "backup.cancelling" = "Deteniendo la copia de seguridad …";
 "backup.cancelled" = "La copia de seguridad se detuvo. El archivo parcialmente creado se eliminó; nada más cambió.";
-"backup.done" = "Modelo copiado a %s. Ya puedes borrar la caché del modelo con seguridad.";
 "backup.error" = "La copia de seguridad falló: %s";
 "backup.error.empty" = "No hay archivos de modelo";
 "backup.error.empty.detail" = "La caché del modelo en %s está vacía o no existe, así que no hay nada que copiar.";
 "backup.error.unknown" = "un error desconocido";
 "restore.title" = "Restaurar el modelo";
-"restore.info" = "¿Reemplazar la caché del modelo en %s con un archivo de copia de seguridad? La caché actual se mueve aparte primero y se devuelve si el archivo no se extrae correctamente.";
 "restore.field" = "Archivo de copia de seguridad";
 "restore.start" = "Restaurar";
 "restore.progress" = "Restaurando el modelo desde %s …";
-"restore.done" = "Modelo restaurado. Inicia el servidor para volver a cargarlo.";
-"restore.error" = "La restauración falló y se devolvió el estado anterior: %s";
 "restore.error.none" = "No se encontraron copias de seguridad";
-"restore.error.none.detail" = "Aún no hay archivos de copia de seguridad en %s. Crea uno primero con «Copiar modelo…» y vuelve aquí si algún día borras la caché del modelo.";
-"restore.error.unknown" = "un error desconocido";
 
 // Model downloads (added with the download feature; English fallback text)
 "menu.download" = "Download models …";
@@ -196,3 +187,66 @@ La operación está en curso; espera a que termine.";
 "download.delete.failed.title" = "Delete Failed";
 
 "download.ram" = "Necesita unos %1$@ GB de RAM";
+
+// MARK: - Hermes backup (APFS snapshots)
+//--------------------------------------------------
+// Snapshot-based state restore for Hermes/Splash/ SplashBar.
+"menu.backup.knowngood" = "Último buen estado";
+"menu.backup.snapshot" = "Instantáneas…";
+"menu.backup.now" = "Crear instantánea ahora";
+"menu.backup.state" = "Exportar estado…";
+"menu.backup.log" = "Registro de copias…";
+"backup.log.clear" = "Borrar registro";
+"backup.log.clear.confirm" = "¿Borrar realmente todo el registro de copias? Las entradas antiguas se perderán.";
+"backup.age.now" = "ahora mismo";
+"backup.age.minutes" = "hace %d min";
+"backup.age.hours" = "hace %d h";
+"backup.age.days" = "hace %d días";
+"backup.path.hermes" = "Agente Hermes";
+"backup.path.splashbar" = "SplashBar";
+"backup.path.splash" = "Servidor Splash";
+"backup.path.models" = "Modelos de lenguaje";
+"export.title" = "Exportar estado";
+"export.confirm" = "¿Copia de seguridad del estado completo (sin modelos: %1$@) en ~/SplashBar-Backups? Opciones: modelo actual + %2$@, todos los modelos + %3$@ (descargables de nuevo). Según el alcance, tardará unos minutos.";
+"export.start.withModels" = "Guardar (todos los modelos, + %s)";
+"export.start.noModels" = "Guardar (solo el estado)";
+"export.start.current" = "Guardar (modelo actual, + %s)";
+"export.progress" = "Creando archivo TAR del estado …";
+"export.done" = "Estado exportado a %s";
+"snapshot.title" = "Instantáneas APFS";
+"snapshot.info" = "Elige una instantánea para restaurar. Hermes y Splash se reinician; las conversaciones en curso se interrumpen.";
+"snapshot.error.none" = "No se encontraron instantáneas";
+"snapshot.error.none.detail" = "Aún no hay instantáneas. Elige «Crear instantánea ahora» o espera a que el temporizador cree la primera.";
+"snapshot.now.progress" = "Creando instantánea …";
+"snapshot.now.done" = "Instantánea creada: %s";
+"snapshot.now.unhealthy" = "Instantánea creada, pero el estado del sistema no era sano (gateway o splash) — “Último estado correcto” no se modificó.";
+"snapshot.now.failed" = "No se pudo crear la instantánea. Consulta el registro de copias.";
+"snapshot.log.title" = "Registro de copias";
+"restore.progress.snapshot" = "Restaurando la instantánea …";
+"restore.confirm.snapshot" = "¿Restaurar la instantánea %s? Hermes y Splash se reinician; las conversaciones en curso se interrumpen. El estado actual (roto) se mueve primero a cuarentena — no se elimina.";
+"restore.step.stop" = "Deteniendo Hermes y Splash …";
+"restore.step.start" = "Iniciando Hermes y Splash …";
+"restore.step.copy" = "Restaurando %s …";
+"restore.step.swap" = "Colocando %s desde la instantánea …";
+"restore.done" = "Restaurado: %s. Hermes y Splash vuelven a funcionar.";
+"restore.error.snapshot" = "Error al restaurar: %s. Consulta el registro de copias.";
+"restore.error.mount.detail" = "Los detalles técnicos están en el registro de copias de seguridad.";
+"restore.error.mount.title" = "Restauración fallida: falta permiso";
+"restore.error.mount" = "La restauración falló porque SplashBar no tenía permiso para acceder a la instantánea (tras cada actualización de la app, macOS vuelve a pedir esta autorización — no es un riesgo de seguridad grave, solo es acceso de lectura a tu propio disco).
+
+Cómo solucionarlo:
+1. Abre Ajustes del Sistema
+2. Privacidad y seguridad → Acceso total al disco
+3. Desactiva y vuelve a activar SplashBar (introduce tu contraseña)
+4. Cierra y vuelve a abrir SplashBar
+
+Después simplemente inicia la restauración de nuevo.";
+"restore.error.none.anchor" = "Todavía no hay anclaje de «último buen estado». El temporizador lo fija en cuanto ambos servicios están sanos.";
+"setup.backup.title" = "Copia de Hermes: auto-prueba fallida";
+"setup.backup.fail" = "La auto-prueba APFS falló — no se pueden (todavía) crear instantáneas. Consulta el registro de copias. Las instantáneas solo funcionan en APFS real (no en VMs con discos virtuales).";
+"backup.path.archive" = "Extrayendo archivo";
+"menu.backup.import" = "Restaurar estado desde archivo …";
+"import.title" = "Restaurar estado desde archivo";
+"import.confirm" = "El archivo seleccionado (%s) reemplazará el estado actual de %s. Las conversaciones en curso se interrumpirán; el estado actual se mueve a cuarentena y nunca se elimina. ¿Continuar?";
+"import.done" = "Restaurado desde %s: %s. Hermes y Splash vuelven a funcionar.";
+"import.error" = "La restauración desde el archivo falló. Detalles en el registro de copias.";

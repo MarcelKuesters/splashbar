@@ -145,26 +145,52 @@ Save → validate everything → ① app settings into UserDefaults
   works for most keys, but the next "Save" in the app overwrites it from the
   stored settings — and `RunAtLoad` is re-synced with the launch-at-login
   toggle on every save *and* on every refresh, so a hand edit there reverts.
-- **Model backups**: `~/SplashBar-Backups/models-<timestamp>.tar` — created
-  by the "Back up model…" menu entry (see below)
+- **Hermes backup**: `~/.splashbar/backup-state.json` (the snapshot
+  anchor), `~/.splashbar/backup.log` (the protocol), quarantines under
+  `~/.splashbar-quarantine/` (see below) and `~/SplashBar-Backups/*.tar`
+  (manual state exports)
 
-## Model backups (emergency fallback)
+## Hermes backup (APFS snapshots)
 
-The menu entries **Back up model…** and **Restore model…** guard against the
-one scenario nothing else covers: the model cache getting deleted or
-corrupted, so the only way back would be a multi-GB re-download.
+The safety net for a broken Hermes state: SplashBar keeps local APFS
+snapshots of the data volume via `tmutil`/`diskutil`/`mount_apfs`
+(copy-on-write: fast, no extra disk space), plus a TAR export for the
+worst case.
 
-- **Back up model…** tars the whole model cache (group 4's *Model cache
-  directory*) into `~/SplashBar-Backups/models-<timestamp>.tar` with a
-  progress bar and cancel. The cache itself stays untouched; the backup is a
-  second copy.
-- **Restore model…** lists the existing archives, lets you pick one, and
-  restores it *transactionally*: the current cache is moved aside first, the
-  archive is extracted, and if that fails the old cache is moved back. A
-  failed or cancelled restore never leaves a half-restore behind.
+- **Rhythm:** roughly hourly, plus a daily anchor. The last 24 hourly and
+  7 daily snapshots are kept. On first launch the app runs a self-test
+  (create, mount, check, delete); Time Machine itself is irrelevant.
+- **Protected paths:** `~/.hermes`, `~/.splashbar`,
+  `~/Library/Application Support/splash` and the model cache.
+- **Last known good:** the anchor that last passed the health checks
+  (gateway `running`, Splash server answering). The menu entry restores
+  exactly that state.
+- **Restore flow (two-phase):** phase 1 copies from the mounted snapshot
+  into a staging directory while the system keeps running (no race with
+  live writers like the Hermes desktop app). Phase 2: stop services →
+  per path: move the current state to a quarantine
+  (`~/.splashbar-quarantine/restore-<timestamp>` — never deleted, the 3
+  most recent are kept) → swap the staged copy in with renames → start
+  services → health check (20 × 3 s). Downtime: seconds, not minutes. A
+  failure rolls the affected path back from the quarantine.
+- **Permission:** mounting a snapshot requires Full Disk Access for
+  SplashBar. After every app update macOS must re-confirm the grant; the
+  error dialog explains the steps (System Settings → Privacy & Security →
+  Full Disk Access → SplashBar off/on → restart the app).
+- **Self-test:** on first launch (create/mount/check/delete a snapshot)
+  and via CLI. Only available on real APFS.
+- **Export state …:** TAR export of all paths into `~/SplashBar-Backups/`
+  (model cache optional) — the level for disk failure and transport that
+  snapshots do not cover.
+- **Restore state …:** pick a TAR archive in a file dialog and restore it
+  (the counterpart of "Export state …") — the same two-phase flow with a
+  quarantine (`import-<timestamp>`), rollback and health check. The
+  worst-case path: new disk, new Mac, no snapshots left.
+- **Headless CLI:** `SplashBar --status | --self-test | --snapshot |
+  --restore-dry` (see README, "Hermes backup & restore").
 
-A Time Machine or other disk backup of `~/` covers the same scenario
-automatically — these entries are the fast, in-app version of that.
+A Time Machine or other disk backup of `~/` remains a sensible third,
+Mac-independent level — the snapshots here live on the data volume.
 
 ## Notes
 

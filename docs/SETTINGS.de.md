@@ -2,8 +2,8 @@
 
 **Sprache: [English](SETTINGS.md) | Deutsch**
 
-SplashBar ist ein **Controller**, kein Server: sie enthält keine eigene
-Inferenz-Engine. Sie arbeitet auf zwei unabhängigen Untersystemen, und
+SplashBar ist ein **Controller**, kein Server: Es enthält keine eigene
+Inferenz-Engine. Es arbeitet auf zwei unabhängigen Untersystemen, und
 fast jede Einstellung gehört genau zu einem davon:
 
 ```
@@ -62,10 +62,9 @@ LaunchAgenten — sie braucht nie ein „Speichern".
 
 Der Menüeintrag öffnet ein eigenes Download-Fenster — kein Teil der
 Einstellungen — mit dem Katalog der drei unterstützten GGUF-Modelle
-(Qwen3.6-35B-A3B, Qwen3.8-27B, Ternary-Bonsai-2-27B) und der kleineren
-Quant-Varianten für 24-GB-Macs. Jede Zeile nennt Downloadgröße und
-RAM-Bedarf; pro Modell wählt der Katalog die Variante, die zum
-Arbeitsspeicher des Macs passt.
+(Qwen3.6-35B-A3B, Qwen3.8-27B, Ternary-Bonsai-2-27B). Jede Zeile 
+nennt Downloadgröße und RAM-Bedarf; pro Modell wählt der Katalog 
+die Variante, die zum Arbeitsspeicher des Macs passt.
 
 - Ein Download holt das **komplette Paket**: das GGUF der Variante, genau
   einen Vision-Projector (ein GGUF, dessen Name `mmproj` enthält, BF16
@@ -95,7 +94,7 @@ Drei Schichten, und nur die erste ist die echten Daten:
 Den Application-Support-Baum löschen ist harmlos (er wird beim nächsten
 Start aus dem Cache neu aufgebaut); den Hub-Cache löschen kappt das Modell,
 bis es neu heruntergeladen wurde. Die Offline-Rückroute steht unter
-**Modell-Backups** weiter unten.
+**Hermes-Backup (APFS-Snapshots)** weiter unten.
 
 ## 5. Zugriff — „Wer darf mit dem Server sprechen?"
 
@@ -160,29 +159,56 @@ Speichern → alles validieren → ① App-Einstellungen in UserDefaults
   `RunAtLoad` wird bei jedem Speichern *und* bei jedem Refresh mit dem
   Bei-der-Anmeldung-Starten-Schalter neu synchronisiert, ein Hand-Edit an
   dem Key wird also zurückgerollt
-- **Modell-Backups**: `~/SplashBar-Backups/models-<zeitstempel>.tar` —
-  angelegt durch den Menüeintrag „Modell sichern…" (siehe unten)
+- **Hermes-Backup**: `~/.splashbar/backup-state.json` (Snapshot-Anker,
+  letzte Backups), `~/.splashbar/backup.log` (Protokoll), Quarantänen unter
+  `~/.splashbar-quarantine/` (siehe unten) und
+  `~/SplashBar-Backups/*.tar` (manuelle Zustandsexporte)
 
-## Modell-Backups (Notfall-Fallback)
+## Hermes-Backup (APFS-Snapshots)
 
-Die Menüeinträge **Modell sichern…** und **Modell wiederherstellen…**
-schützen gegen den einen Fall, den nichts anderes abdeckt: Der
-Modell-Cache wird gelöscht oder beschädigt, und der einzige Weg zurück
-wäre ein mehr-GB-Neu-Download.
+Das Sicherheitsnetz für einen kaputten Hermes-Zustand (zerstörte
+Python-Venv, LLM-Schleifen, korrupte Konfig): SplashBar legt per
+`tmutil`/`mount_apfs` lokale APFS-Snapshots des Datenvolumens an —
+Copy-on-Write, also ohne zusätzlichen Speicherplatzbedarf und in
+Sekunden.
 
-- **Modell sichern…** tar-t den gesamten Modell-Cache (den *Modell-Cache-Ordner*
-  aus Gruppe 4) nach `~/SplashBar-Backups/models-<zeitstempel>.tar`, mit
-  Fortschrittsbalken und Abbruch. Der Cache selbst bleibt unangetastet;
-  das Backup ist eine zweite Kopie.
-- **Modell wiederherstellen…** listet die vorhandenen Archive, lässt ein
-  auswählen und stellt es *transaktional* wieder her: Der aktuelle Cache wird
-  erst beiseitegeschoben, das Archiv entpackt, und wenn das fehlschlägt,
-  wird der alte Cache zurückgeschoben. Eine fehlgeschlagene oder abgebrochene
-  Wiederherstellung hinterlässt nie eine halbe Wiederherstellung.
+- **Rhythmus:** ~stündlich (24 gehalten) plus ein täglicher Anker nach
+  03:00 (7 gehalten). Die App startet dafür nichts Externes — der Timer
+  läuft im Menü-Refresh, Time Machine ist irrelevant.
+- **Gesicherte Pfade:** `~/.hermes`, `~/.splashbar`,
+  `~/Library/Application Support/splash`, Modell-Cache.
+- **„Zuletzt bekannt gut“:** Der Anker, der zuletzt die Health-Checks
+  (Gateway `running`, Splash-Server antwortet) bestanden hat. Der
+  Menüeintrag stellt genau diesen Zustand wieder her.
+- **Restore-Ablauf (zweiphasig):** Phase 1 kopiert aus dem gemounteten
+  Snapshot in ein Staging-Verzeichnis, während das System weiterläuft
+  (kein Race mit Live-Schreibern wie der Hermes-Desktop-App). Phase 2:
+  Services stoppen → pro Pfad: aktueller Zustand in Quarantäne
+  (`~/.splashbar-quarantine/restore-<zeitstempel>` — wird nie gelöscht,
+  die 3 jüngsten werden gehalten) → Staging per Rename einschieben →
+  Services starten → Health-Check (20 × 3 s). Downtime: Sekunden statt
+  Minuten. Ein Fehler rollt den betroffenen Pfad aus der Quarantäne zurück.
+- **Berechtigung:** Das Mounten eines Snapshots für die Wiederherstellung
+  benötigt Festplattenvollzugriff für SplashBar. Nach jedem App-Update
+  muss macOS die Berechtigung neu bestätigen; der Fehler-Dialog erklärt
+  die Schritte (Systemeinstellungen → Datenschutz & Sicherheit →
+  Festplattenvollzugriff → SplashBar aus/an → App neu starten).
+- **Selbsttest:** Beim ersten Start (Snapshot anlegen/mounten/prüfen/
+  löschen) und per CLI. Nur auf echtem APFS verfügbar.
+- **Zustand sichern …:** TAR-Export aller Pfade nach
+  `~/SplashBar-Backups/` (Modell-Cache optional) — die Ebene für
+  Plattenfehler und Transport, die Snapshots nicht abdecken.
+- **Zustand wiederherstellen …:** Tar-Archiv über Datei-Dialog wählen und
+  wiederherstellen (Gegenpart zu „Zustand sichern …") — gleicher
+  zweiphasiger Ablauf mit Quarantäne (`import-<zeitstempel>`), Rollback
+  und Health-Check. Der Weg für den schlimmsten Fall: neue Platte, neuer
+  Mac, keine Snapshots mehr.
+- **Headless-CLI:** `SplashBar --status | --self-test | --snapshot |
+  --restore-dry` (siehe README, „Hermes-Backup & Wiederherstellung“).
 
-Ein Time-Machine- oder sonstiges Platten-Backup von `~/` deckt denselben
-Fall automatisch ab — diese Einträge sind die schnelle, in-der-App-Version
-davon.
+Ein Time-Machine- oder sonstiges externes Platten-Backup von `~/` bleibt
+als dritte, vom Mac unabhängige Ebene sinnvoll — die Snapshots selbst
+leben auf dem Datenvolumen.
 
 ## Hinweise
 

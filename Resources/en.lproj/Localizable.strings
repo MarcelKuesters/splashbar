@@ -5,6 +5,9 @@
 "context.auto" = "Auto";
 "menu.chat" = "Open chat in browser";
 "menu.log" = "Show log";
+"menu.log.clear.confirm" = "Really empty the Splash log? The server keeps writing to the same file; only the old lines are lost.";
+"menu.log.clear" = "Clear Log";
+"menu.log.open" = "Show …";
 "menu.quit" = "Quit SplashBar";
 "menu.restart" = "Restart";
 "menu.settings" = "Settings …";
@@ -127,31 +130,19 @@ The operation is in progress; please wait until it is finished.";
 "version.cancelconfirm.keep" = "Continue downloading";
 "version.cancelling" = "Aborting the download and removing the directory …";
 "version.cancelled" = "The Splash %1$@ download was aborted. Files created so far and the directory ~/.splashbar/splash-versions/%1$@ were deleted. The previously active Splash version remains selected.";
-"menu.backup" = "Back up model…";
-"menu.restore" = "Restore model…";
 "menu.download" = "Download models …";
 "settings.field.modelcache" = "Model cache directory";
-"backup.title" = "Back Up the Model";
-"backup.confirm" = "Copy %1$@ of model files to a backup archive in ~/SplashBar-Backups? The current cache at %2$s stays in place. This takes a few minutes and needs about %1$@ of free space.";
-"backup.start" = "Back up";
-"backup.progress" = "Creating the backup archive of “%s” …";
 "backup.cancelling" = "Stopping the backup …";
 "backup.cancelled" = "The backup was stopped. The partially created archive was deleted; nothing else was changed.";
-"backup.done" = "Model backed up to %s. You can now delete the model cache safely.";
 "backup.error" = "The backup failed: %s";
 "backup.error.empty" = "No Model Files";
 "backup.error.empty.detail" = "The model cache at %s is empty or does not exist, so there is nothing to back up.";
 "backup.error.unknown" = "an unknown error";
 "restore.title" = "Restore the Model";
-"restore.info" = "Replace the model cache at %s with a backup archive? The current cache is moved aside first and put back if the archive does not extract cleanly.";
 "restore.field" = "Backup archive";
 "restore.start" = "Restore";
 "restore.progress" = "Restoring the model from %s …";
-"restore.done" = "Model restored. Start the server to load it again.";
-"restore.error" = "The restore failed and the previous state was put back: %s";
 "restore.error.none" = "No Backups Found";
-"restore.error.none.detail" = "There are no backup archives in %s yet. Create one first with “Back up model…”, then come back here if you ever delete the model cache.";
-"restore.error.unknown" = "an unknown error";
 
 
 // MARK: - Model Downloads
@@ -200,3 +191,66 @@ The operation is in progress; please wait until it is finished.";
 "download.delete.failed.title" = "Delete Failed";
 
 "download.ram" = "Needs about %1$@ GB of RAM";
+
+// MARK: - Hermes backup (APFS snapshots)
+//--------------------------------------------------
+// Snapshot-based state restore for Hermes/Splash/ SplashBar.
+"menu.backup.knowngood" = "Last known good";
+"menu.backup.snapshot" = "Snapshots…";
+"menu.backup.now" = "Create snapshot now";
+"menu.backup.state" = "Export state…";
+"menu.backup.log" = "Backup log…";
+"backup.log.clear" = "Clear Log";
+"backup.log.clear.confirm" = "Really clear the whole backup log? Old entries will be gone.";
+"backup.age.now" = "just now";
+"backup.age.minutes" = "%d min ago";
+"backup.age.hours" = "%d h ago";
+"backup.age.days" = "%d days ago";
+"backup.path.hermes" = "Hermes agent";
+"backup.path.splashbar" = "SplashBar";
+"backup.path.splash" = "Splash server";
+"backup.path.models" = "Language models";
+"export.title" = "Export state";
+"export.confirm" = "Back up the full state (without models: %1$@) to ~/SplashBar-Backups? Options: current model + %2$@, all models + %3$@ (re-downloadable). Depending on the scope this takes a few minutes.";
+"export.start.withModels" = "Back up (all models, + %s)";
+"export.start.noModels" = "Back up (state only)";
+"export.start.current" = "Back up (current model, + %s)";
+"export.progress" = "Creating TAR archive of the state …";
+"export.done" = "State exported to %s";
+"snapshot.title" = "APFS snapshots";
+"snapshot.info" = "Pick a snapshot to restore. Hermes and Splash are restarted in the process; running conversations are interrupted.";
+"snapshot.error.none" = "No snapshots found";
+"snapshot.error.none.detail" = "There are no snapshots yet. Choose “Create snapshot now” or wait for the automatic timer to create the first one.";
+"snapshot.now.progress" = "Creating snapshot …";
+"snapshot.now.done" = "Snapshot created: %s";
+"snapshot.now.unhealthy" = "Snapshot created, but the system state was unhealthy (gateway or splash) — “Last known good” was not changed.";
+"snapshot.now.failed" = "The snapshot could not be created. See the backup log for details.";
+"snapshot.log.title" = "Backup log";
+"restore.progress.snapshot" = "Restoring the snapshot …";
+"restore.confirm.snapshot" = "Restore snapshot %s? Hermes and Splash are restarted; running conversations are interrupted. The current (broken) state is moved to quarantine first — not deleted.";
+"restore.step.stop" = "Stopping Hermes and Splash …";
+"restore.step.start" = "Starting Hermes and Splash …";
+"restore.step.copy" = "Restoring %s …";
+"restore.step.swap" = "Swapping in %s from the snapshot …";
+"restore.done" = "Restored: %s. Hermes and Splash are running again.";
+"restore.error.snapshot" = "Restore failed: %s. See the backup log for details.";
+"restore.error.mount.detail" = "Technical details are in the backup log.";
+"restore.error.mount.title" = "Restore failed: permission missing";
+"restore.error.mount" = "The restore failed because SplashBar was not allowed to access the snapshot (after every app update, macOS re-checks this permission — this is not a serious security risk, just read access to your own drive).
+
+How to fix it:
+1. Open System Settings
+2. Privacy & Security → Full Disk Access
+3. Toggle SplashBar off and back on (enter your password)
+4. Quit and relaunch SplashBar
+
+Then simply start the restore again.";
+"restore.error.none.anchor" = "No “last known good” anchor yet. The timer sets it as soon as both services are healthy.";
+"setup.backup.title" = "Hermes backup: self-test failed";
+"setup.backup.fail" = "The APFS self-test failed — snapshots cannot (yet) be created. See the backup log for details. Snapshots only work on real APFS (no VMs with virtual disks).";
+"backup.path.archive" = "Extracting archive";
+"menu.backup.import" = "Restore state from archive …";
+"import.title" = "Restore state from archive";
+"import.confirm" = "The selected archive (%s) will replace the current state of %s. Running conversations are interrupted; the current state is moved to quarantine and never deleted. Continue?";
+"import.done" = "Restored from %s: %s. Hermes and Splash are running again.";
+"import.error" = "Restoring from the archive failed. Details in the backup log.";

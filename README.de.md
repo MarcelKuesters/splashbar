@@ -24,8 +24,30 @@ Systemsprache und sind in sieben Sprachen lokalisiert (de, en, fr, es, ja, zh, r
 
 ![Das SplashBar-Menü](docs/menu.png)
 
+## Warum es SplashBar überhaupt gibt
+
+SplashBar ist aus der täglichen Arbeit mit dem **Hermes-Agenten** entstanden —
+gebaut, um mit **Splash** als lokalem Inferenzserver ein stabiles Gespann zu
+bilden. Der Grund: Hermes' eigene Backup-Funktion hat mich nicht überzeugt,
+und wenn mal eine Python-venv-Umgebung zerschossen war oder der Agent in
+einer LLM-Schleife festhing, war die manuelle Wiederherstellung schlicht zu
+langsam. Im Notfall zählt jede Minute — SplashBar drückt die Wiederherstellung
+auf Sekunden, damit aus einem Vorfall kaum Produktionsausfall wird.
+
+Falls der Hermes-Agent mal *komplett* hinüber sein sollte: Splash läuft
+weiter und der **Notfall-Chat im Browser** übernimmt — damit lässt sich
+sogar der Agent mit seiner eigenen Hilfe reparieren. Zusammen ergibt das
+einen soliden lokalen Agenten, der mit Qwen 3.8 27B tägliche Aufgaben nicht
+mehr dümmer erledigt als nötig. :-)
+
 ## Was sie leistet
 
+- Ist der Sicherheitsgurt für den **Hermes-Agenten**: stündliche
+  APFS-Snapshots, Wiederherstellung per Klick in Sekunden — genau das, was
+  mir bei Hermes' eigener Backup-Funktion gefehlt hat (kaputte
+  Python-venvs, ewige manuelle Fummelei im Notfall)
+- Notfall-Doppelboden: läuft Hermes gar nicht mehr, bleibt Splash stehen
+  und der Browser-Notfall-Chat hilft beim Wiederaufsetzen
 - Zeigt den Zustand des Splash-Servers in der Menüleiste
   (● grün = serving, blau = idle, orange = Modell wird geladen, grau = gestoppt)
 - Liest den echten Speicherbezug über `footprint(1)` — das Modell liegt in
@@ -178,21 +200,79 @@ aktive Splash-Version bleibt ausgewählt. Schlägt der Vorgang fehl, verweist
 das Fenster auf ein detailreiches Protokoll mit Kommandoausgabe und
 Stacktrace der App in `~/Library/Logs/SplashBar/`.
 
-### Das Modell sichern
+### Hermes-Backup & Wiederherstellung
 
-Das Menü bietet **Modell sichern …** und **Modell wiederherstellen …**.
-Eine Sicherung archiviert den Modell-Cache (standardmäßig
-`~/.cache/huggingface/hub`) als `~/SplashBar-Backups/models-<zeitstempel>.tar`
-in einem Fortschrittsfenster — der laufende Server und der Cache selbst
-bleiben unangetastet, und die Sicherung ist abbrechbar (das halbe Archiv
-wird dann gelöscht). Eine Wiederherstellung läuft transaktional ab: der
-aktuelle Cache wird beiseitegeschoben, das Archiv wird an seiner Stelle
-entpackt, und bei jedem Fehler wird der alte Cache zurückgeschoben, sodass
-eine fehlgeschlagene Wiederherstellung kein funktionierendes Modell
-zerstören kann. Wähle eines der vorhandenen Archive in einem Datei-Picker;
-die jüngsten stehen oben. Nutze eine Sicherung, bevor du den Cache zum
-Speichern von Festplattenspeicher löschst — wiederhergestellt wird später
-mit **Modell wiederherstellen …**.
+SplashBar hält einen funktionierenden Zustand von Hermes, Splash und den
+Modellen auf der Platte — per APFS-Snapshot (Copy-on-Write: schnell,
+kostet keinen zusätzlichen Speicherplatz) und per TAR-Archiv für den
+toten-Fall.
+
+**Automatische Snapshots:** Alle ~Stunde legt SplashBar einen lokalen
+Snapshot des Datenvolumens an, zusätzlich täglich einen Anker. Gespeichert
+werden die letzten 24 stündlichen und 7 täglichen Snapshots. Beim ersten
+Start führt die App einen Selbsttest durch (Snapshot anlegen, mounten,
+prüfen, löschen); schlägt er fehl — z. B. in einer VM ohne echtes APFS —
+erhältst du einen Hinweis und kannst die Details im **Backup-Log** sehen.
+
+**Was geschützt ist:** `~/.hermes`, `~/.splashbar`,
+`~/Library/Application Support/splash` und der Modell-Cache
+(`~/.cache/huggingface`, standardmäßig). Zusammen das komplette Setup von
+Hermes und Splash inklusive der heruntergeladenen Modelle.
+
+**Menü:**
+
+- **Zuletzt bekannt gut** — stellt den letzten Snapshot wieder her, bei
+  dem die Health-Checks (Gateway + Splash-Server) bestanden haben. Ein
+  Klick, bestätigt, fertig: Der Restore läuft zweiphasig — Phase 1 kopiert
+  aus dem gemounteten Snapshot in ein Staging-Verzeichnis, während das
+  System weiterläuft (kein Race mit Live-Schreibern), Phase 2 stoppt die
+  Services, schiebt den aktuellen Zustand in eine Quarantäne (er wird
+  *nie* gelöscht, sondern unter `~/.splashbar-quarantine/restore-<zeitstempel>`
+  aufbewahrt; die 3 jüngsten bleiben erhalten) und schiebt das Staging per
+  Rename ein, dann Start und Health-Check. Downtime: Sekunden statt Minuten.
+- **Snapshots …** — listet alle verfügbaren Snapshots mit Zeitangabe;
+  du kannst jeden beliebigen davon wiederherstellen.
+- **Jetzt sichern** — legt sofort einen Snapshot an (und setzt den
+  „zuletzt bekannt gut“-Anker, wenn alles gesund ist).
+- **Zustand sichern …** — TAR-Archiv des kompletten Zustands nach
+  `~/SplashBar-Backups/` (für Transport oder den Fall, dass APFS selbst
+  den Schaden verursacht hat). Standardmäßig ohne die ~20 GB Modelle,
+  optional dazu.
+- **Zustand wiederherstellen …** — Tar-Archiv über Datei-Dialog wählen und
+  wiederherstellen (der Gegenpart zu „Zustand sichern …"): gleicher
+  zweiphasiger Ablauf mit Quarantäne-Sicherheit wie der Snapshot-Restore.
+  Der Weg für den schlimmsten Fall — neue Platte, neuer Mac, keine
+  Snapshots mehr — und zum Rüberspielen einer Sicherung von einer
+  externen Platte.
+- **Backup-Log** — Protokoll aller Snapshot-, Restore- und Export-Aktionen
+  (`~/.splashbar/backup.log`), mit „Log löschen“-Button.
+
+**Berechtigung:** Das Mounten eines Snapshots für die Wiederherstellung
+benötigt **Festplattenvollzugriff** für SplashBar (Systemeinstellungen →
+Datenschutz & Sicherheit → Festplattenvollzugriff). Nach jedem App-Update
+muss macOS die Berechtigung neu bestätigen — das ist kein
+Sicherheitsrisiko, sondern nur ein Lesezugriff auf das eigene Datenvolumen.
+Ist die Berechtigung nicht gesetzt, zeigt die Wiederherstellung einen
+Dialog mit Schritt-für-Schritt-Anleitung; es gibt bewusst keinen Umweg
+darum (ein launchd-Job läuft als derselbe Benutzer und stößt auf dieselbe
+macOS-Kontrolle).
+
+**Headless-CLI** (z. B. wenn die App selbst mal nicht geht):
+
+```sh
+/Applications/SplashBar.app/Contents/MacOS/SplashBar --status
+/Applications/SplashBar.app/Contents/MacOS/SplashBar --self-test
+/Applications/SplashBar.app/Contents/MacOS/SplashBar --snapshot
+/Applications/SplashBar.app/Contents/MacOS/SplashBar --restore-dry
+```
+
+`--restore-dry` durchspielt die komplette Restore-Kette (Snapshot mounten,
+alle Pfade nach Temp kopieren) ohne etwas zu ändern — ideal, um vor dem
+echten Notfall zu prüfen, dass die Kette funktioniert.
+
+Ein Time-Machine-Backup auf eine externe Platte bleibt sinnvoll als
+dritte, vom Mac unabhängige Ebene — die Snapshots hier leben auf dem
+Datenvolumen und helfen bei einem Plattentod nicht.
 
 ## Deinstallieren
 

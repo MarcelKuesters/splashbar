@@ -5,6 +5,9 @@
 "context.auto" = "自动";
 "menu.chat" = "在浏览器中打开聊天";
 "menu.log" = "查看日志";
+"menu.log.clear.confirm" = "确定要清空 Splash 日志吗？服务器会继续写入同一个文件，只丢失旧行。";
+"menu.log.clear" = "清除日志";
+"menu.log.open" = "显示 …";
 "menu.quit" = "退出SplashBar";
 "menu.restart" = "重启";
 "menu.settings" = "设置…";
@@ -127,30 +130,18 @@
 "version.cancelconfirm.keep" = "继续下载";
 "version.cancelling" = "正在中止下载并删除目录 …";
 "version.cancelled" = "已中止下载 Splash %1$@。已删除创建的文件和目录 ~/.splashbar/splash-versions/%1$@。之前启用的 Splash 版本保持选中。";
-"menu.backup" = "备份模型…";
-"menu.restore" = "恢复模型…";
 "settings.field.modelcache" = "模型缓存目录";
-"backup.title" = "备份模型";
-"backup.confirm" = "将 %1$@ 的模型文件复制到 ~/SplashBar-Backups 的备份归档？当前缓存（%2$s）保持不变。这需要几分钟，并需要约 %1$@ 的可用空间。";
-"backup.start" = "备份";
-"backup.progress" = "正在创建「%s」的备份归档 …";
 "backup.cancelling" = "正在停止备份 …";
 "backup.cancelled" = "备份已停止。已删除部分创建的归档，其他内容未更改。";
-"backup.done" = "模型已备份到 %s。现在可以安全删除模型缓存了。";
 "backup.error" = "备份失败：%s";
 "backup.error.empty" = "没有模型文件";
 "backup.error.empty.detail" = "%s 处的模型缓存为空或不存在，没有可备份的内容。";
 "backup.error.unknown" = "未知错误";
 "restore.title" = "恢复模型";
-"restore.info" = "用备份归档替换 %s 处的模型缓存？当前缓存会先移开，如果归档解压失败会恢复原状。";
 "restore.field" = "备份归档";
 "restore.start" = "恢复";
 "restore.progress" = "正在从 %s 恢复模型 …";
-"restore.done" = "模型已恢复。请启动服务器以重新加载。";
-"restore.error" = "恢复失败，已恢复原有状态：%s";
 "restore.error.none" = "未找到备份";
-"restore.error.none.detail" = "%s 中还没有备份归档。请先用「备份模型…」创建一个；如果你删除了模型缓存，可以来这里恢复。";
-"restore.error.unknown" = "未知错误";
 
 // Model downloads (added with the download feature; English fallback text)
 "menu.download" = "Download models …";
@@ -196,3 +187,66 @@
 "download.delete.failed.title" = "Delete Failed";
 
 "download.ram" = "约需 %1$@ GB 内存";
+
+// MARK: - Hermes backup (APFS snapshots)
+//--------------------------------------------------
+// Snapshot-based state restore for Hermes/Splash/ SplashBar.
+"menu.backup.knowngood" = "上次正常状态";
+"menu.backup.snapshot" = "快照…";
+"menu.backup.now" = "立即创建快照";
+"menu.backup.state" = "导出状态…";
+"menu.backup.log" = "备份日志…";
+"backup.log.clear" = "清除日志";
+"backup.log.clear.confirm" = "确定要清除整个备份日志吗？旧条目将丢失。";
+"backup.age.now" = "刚刚";
+"backup.age.minutes" = "%d 分钟前";
+"backup.age.hours" = "%d 小时前";
+"backup.age.days" = "%d 天前";
+"backup.path.hermes" = "Hermes 代理";
+"backup.path.splashbar" = "SplashBar";
+"backup.path.splash" = "Splash 服务器";
+"backup.path.models" = "语言模型";
+"export.title" = "导出状态";
+"export.confirm" = "将完整状态（不含模型：%1$@）备份到 ~/SplashBar-Backups？选项：当前模型 + %2$@、所有模型 + %3$@（可重新下载）。根据范围需要几分钟。";
+"export.start.withModels" = "保存（所有模型，+ %s）";
+"export.start.noModels" = "保存（仅状态）";
+"export.start.current" = "保存（当前模型，+ %s）";
+"export.progress" = "正在创建状态 TAR 归档 …";
+"export.done" = "状态已导出到 %s";
+"snapshot.title" = "APFS 快照";
+"snapshot.info" = "选择要恢复的快照。Hermes 和 Splash 会在此过程中重启，进行中的对话会被中断。";
+"snapshot.error.none" = "未找到快照";
+"snapshot.error.none.detail" = "还没有快照。选择“立即创建快照”，或等待自动计时器创建第一个。";
+"snapshot.now.progress" = "正在创建快照 …";
+"snapshot.now.done" = "快照已创建：%s";
+"snapshot.now.unhealthy" = "快照已创建，但系统状态不健康（网关或 Splash）——“最后已知良好”未更改。";
+"snapshot.now.failed" = "无法创建快照。详情见备份日志。";
+"snapshot.log.title" = "备份日志";
+"restore.progress.snapshot" = "正在恢复快照 …";
+"restore.confirm.snapshot" = "恢复快照 %s？Hermes 和 Splash 将重启，进行中的对话会被中断。当前（损坏的）状态会先移入隔离区——不会删除。";
+"restore.step.stop" = "正在停止 Hermes 和 Splash …";
+"restore.step.start" = "正在启动 Hermes 和 Splash …";
+"restore.step.copy" = "正在恢复 %s …";
+"restore.step.swap" = "正在从快照放入 %s …";
+"restore.done" = "已恢复：%s。Hermes 和 Splash 已重新运行。";
+"restore.error.snapshot" = "恢复失败：%s。详情见备份日志。";
+"restore.error.mount.detail" = "技术详情见备份日志。";
+"restore.error.mount.title" = "恢复失败：缺少权限";
+"restore.error.mount" = "恢复失败：SplashBar 无权访问快照（每次应用更新后，macOS 都会重新检查此权限——这并不是严重的安全风险，只是读取自己磁盘的权限）。
+
+解决方法：
+1. 打开系统设置
+2. 隐私与安全性 → 完全磁盘访问权限
+3. 将 SplashBar 关闭后再打开（输入密码）
+4. 退出并重新启动 SplashBar
+
+然后重新开始恢复即可。";
+"restore.error.none.anchor" = "尚未设置“上次正常状态”锚点。两个服务健康后，计时器会自动设置。";
+"setup.backup.title" = "Hermes 备份：自检失败";
+"setup.backup.fail" = "APFS 自检失败——（暂时）无法创建快照。详情见备份日志。快照仅在真实 APFS 上可用（不支持虚拟磁盘的虚拟机）。";
+"backup.path.archive" = "正在解压归档";
+"menu.backup.import" = "从归档恢复状态 …";
+"import.title" = "从归档恢复状态";
+"import.confirm" = "所选归档（%s）将替换 %s 的当前状态。正在进行的对话会被中断；当前状态会移入隔离区，不会被删除。是否继续？";
+"import.done" = "已从 %s 恢复：%s。Hermes 和 Splash 已重新运行。";
+"import.error" = "从归档恢复失败。详情请查看备份日志。";

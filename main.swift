@@ -933,6 +933,29 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         }
 
+        // Hermes backup: configure the snapshot manager. First launch runs
+        // the self-test on a background thread; a failure shows an alert and
+        // keeps retrying on every menu refresh.
+        BackupManager.shared.configure(
+            splashPlistPath: ("~/Library/LaunchAgents/local.llm.splash.plist" as NSString)
+                .expandingTildeInPath,
+            serverURL: settings.serverURL)
+        if !BackupManager.shared.isConfigured {
+            DispatchQueue.global(qos: .utility).async { [weak self] in
+                BackupManager.shared.enable()
+                let passed = BackupManager.shared.selfTestResult
+                DispatchQueue.main.async {
+                    self?.backupKnownGoodItem?.title = BackupManager.shared.knownGoodMenuTitle()
+                    if passed == false {
+                        let alert = NSAlert()
+                        alert.messageText = tr("setup.backup.title")
+                        alert.informativeText = tr("setup.backup.fail")
+                        self?.runClosableAlert(alert)
+                    }
+                }
+            }
+        }
+
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let image = NSImage(systemSymbolName: "brain", accessibilityDescription: "Splash") {
             image.isTemplate = true
@@ -956,9 +979,34 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         restartItem = add(menu, tr("menu.restart"), #selector(restart))
         menu.addItem(.separator())
         _ = add(menu, tr("menu.chat"), #selector(openChat))
-        _ = add(menu, tr("menu.log"), #selector(openLog))
-        _ = add(menu, tr("menu.backup"), #selector(backupModel))
-        _ = add(menu, tr("menu.restore"), #selector(restoreModel))
+        // "Protokoll" submenu: show and clear the server log.
+        let logItem = NSMenuItem(title: tr("menu.log"), action: nil, keyEquivalent: "")
+        let logMenu = NSMenu(title: tr("menu.log"))
+        let openLogItem = NSMenuItem(title: tr("menu.log.open"), action: #selector(openLog), keyEquivalent: "")
+        openLogItem.target = self
+        logMenu.addItem(openLogItem)
+        let clearLogItem = NSMenuItem(title: tr("menu.log.clear"), action: #selector(clearServerLog), keyEquivalent: "")
+        clearLogItem.target = self
+        logMenu.addItem(clearLogItem)
+        logItem.submenu = logMenu
+        menu.addItem(logItem)
+        backupKnownGoodItem = add(menu, tr("menu.backup.knowngood"), #selector(restoreKnownGood))
+        _ = add(menu, tr("menu.backup.snapshot"), #selector(snapshotList))
+        _ = add(menu, tr("menu.backup.now"), #selector(backupNow))
+        _ = add(menu, tr("menu.backup.state"), #selector(exportState))
+        _ = add(menu, tr("menu.backup.import"), #selector(importState))
+        // "Backup-Log" submenu: show and clear the backup log, mirroring the
+        // server-log submenu above.
+        let backupLogItem = NSMenuItem(title: tr("menu.backup.log"), action: nil, keyEquivalent: "")
+        let backupLogMenu = NSMenu(title: tr("menu.backup.log"))
+        let openBackupLogItem = NSMenuItem(title: tr("menu.log.open"), action: #selector(showBackupLog), keyEquivalent: "")
+        openBackupLogItem.target = self
+        backupLogMenu.addItem(openBackupLogItem)
+        let clearBackupLogItem = NSMenuItem(title: tr("backup.log.clear"), action: #selector(clearBackupLog(_:)), keyEquivalent: "")
+        clearBackupLogItem.target = self
+        backupLogMenu.addItem(clearBackupLogItem)
+        backupLogItem.submenu = backupLogMenu
+        menu.addItem(backupLogItem)
         _ = add(menu, tr("menu.download"), #selector(downloadModel))
         _ = add(menu, tr("menu.settings"), #selector(configure))
         versionItem = add(menu, tr("menu.version"), #selector(chooseSplashVersion))
@@ -985,6 +1033,13 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // While quitting, the dot stays orange ("killing the instance") no
         // matter what the state probe reports until the app is gone.
         guard !isQuitting else { return }
+        // Periodic backup work (24 hourly + 7 daily snapshots). Cheap no-op
+        // when nothing is due; does its real work on the backup queue.
+        BackupManager.shared.tick()
+        // Keep the "last known good" menu label current.
+        if let item = backupKnownGoodItem {
+            item.title = BackupManager.shared.knownGoodMenuTitle()
+        }
         // Reconcile the on-disk state with the stored launch-at-login
         // preference: build.sh or another tool may have created or changed
         // the files although the user turned the feature off.
@@ -1178,6 +1233,25 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc func openLog() {
         NSWorkspace.shared.open(URL(fileURLWithPath: expandedPath(settings.logPath)))
+    }
+
+    /// Empties the Splash server log. Truncates in place (not delete) so the
+    /// running launchd job keeps writing into the same file.
+    @objc func clearServerLog() {
+        let alert = NSAlert()
+        alert.messageText = tr("menu.log.clear")
+        alert.informativeText = tr("menu.log.clear.confirm")
+        alert.addButton(withTitle: tr("backup.log.clear"))
+        alert.addButton(withTitle: tr("settings.cancel"))
+        guard runClosableAlert(alert) == .alertFirstButtonReturn else { return }
+        let path = expandedPath(settings.logPath)
+        if let fh = FileHandle(forWritingAtPath: path) {
+            try? fh.truncate(atOffset: 0)
+            try? fh.close()
+        } else {
+            FileManager.default.createFile(atPath: path, contents: nil)
+        }
+        BackupManager.shared.appendLog("server log cleared")
     }
 
     @objc func configure() {
@@ -2205,26 +2279,29 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return true
     }
 
-    // MARK: - Model backup and restore (emergency fallback)
+    // MARK: - Hermes backup and restore (emergency fallback)
     //
-    // The model weights live in the Hugging Face cache (by default
-    // ~/.cache/huggingface/hub); the Application Support tree only holds
-    // references to it. If the user deletes that cache, the only way back is
-    // a fresh multi-GB download. These two menu commands keep a local tar
-    // archive in ~/SplashBar-Backups so the model can come back offline.
-    // The restore is transactional: the existing cache is moved aside first
-    // and put back if the archive does not extract cleanly.
+    // The whole working state — Hermes, SplashBar, Splash server state and
+    // the model cache — lives in a few dot-directories. APFS snapshots of
+    // the data volume give a copy-on-write safety net: 24 rolling hourly
+    // snapshots plus 7 daily anchors ("last known good"), independent of
+    // Time Machine. A restore stops the services, swaps the protected paths
+    // against a snapshot (old state goes to quarantine, never deleted),
+    // restarts them and runs a health check. The TAR export ("Zustand
+    // sichern") is the transportable copy for total-failure scenarios.
 
     private let backupLock = NSLock()
     private var backupRunning = false
     private var backupCancelled = false
     private var backupProgressWindow: NSWindow?
     private var backupProgressText: NSTextField?
+    private var backupLogTextView: NSTextView?
     private var backupProgressBar: NSProgressIndicator?
     private var backupProgressSpinner: NSProgressIndicator?
     private var backupCancelButton: NSButton?
     private var backupCloseButton: NSButton?
     private var backupProgressPoller: Timer?
+    private var backupKnownGoodItem: NSMenuItem?
 
     func modelBackupsDirectory() -> URL {
         let directory = FileManager.default.homeDirectoryForCurrentUser
@@ -2244,6 +2321,37 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return files
             .filter { $0.pathExtension == "tar" }
             .sorted { $0.lastPathComponent > $1.lastPathComponent }
+    }
+
+    /// The Hugging Face cache directories needed to serve the configured
+    /// model: the model repo itself and — because Splash uses the DFlash2
+    /// draft for speculative decoding — the family's draft repo
+    /// (incoai/<family>-DFlash2), if it is in the cache. The `:VARIANT`
+    /// part of a model ID names a file inside the repo, not a directory.
+    func currentModelScopeURLs() -> [URL] {
+        let raw = settings.modelID
+        guard !raw.isEmpty else { return [] }
+        let repo = raw.components(separatedBy: ":").first ?? raw
+        let cache = currentModelCacheURL()
+        var dirs = [cache.appendingPathComponent(
+            "models--" + repo.replacingOccurrences(of: "/", with: "--"))]
+        // The draft lives in its own repo, named after the REPORTED family
+        // (see draftFamilyOverrides — Ternary-Bonsai maps to Qwen3.8-27B).
+        let family = draftFamilyOverrides[familyName(of: raw)] ?? familyName(of: raw)
+        let draft = cache.appendingPathComponent(
+            "models--incoai--\(family)-DFlash2")
+        if FileManager.default.fileExists(atPath: draft.path) {
+            dirs.append(draft)
+        }
+        return dirs.filter { FileManager.default.fileExists(atPath: $0.path) }
+    }
+
+    /// The Hugging Face cache directory holding the configured model, if it
+    /// exists — e.g. .cache/huggingface/hub/models--unsloth--Qwen3.6-35B-A3B-GGUF.
+    /// The `:VARIANT` part of a model ID names a file inside the repo, not a
+    /// directory of its own.
+    func currentModelDirectoryURL() -> URL? {
+        currentModelScopeURLs().first
     }
 
     /// The Hugging Face cache directory the server uses.
@@ -2278,158 +2386,321 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return backupCancelled
     }
 
-    /// Creates a tar archive of the model cache in ~/SplashBar-Backups.
-    @objc func backupModel() {
-        let cache = currentModelCacheURL()
-        var isDirectory: ObjCBool = false
-        let totalBytes = folderSize(of: cache)
-        guard FileManager.default.fileExists(atPath: cache.path, isDirectory: &isDirectory),
-              isDirectory.boolValue, totalBytes > 0 else {
+    /// Exports the managed state — Hermes, SplashBar, Splash server state,
+    /// and (optionally) the model cache — as a transportable TAR archive in
+    /// ~/SplashBar-Backups. This is the copy for the worst case: new Mac,
+    /// dead disk. The APFS snapshots are the day-to-day safety net.
+    @objc func exportState() {
+        let paths = BackupManager.shared.protectedPaths()
+        guard !paths.isEmpty else {
             let alert = NSAlert()
             alert.messageText = tr("backup.error.empty")
-            alert.informativeText = tr("backup.error.empty.detail", cache.path)
+            alert.informativeText = tr("backup.error.empty.detail",
+                                      FileManager.default.homeDirectoryForCurrentUser.path)
             runClosableAlert(alert)
             return
         }
+        let totalBytes = paths.reduce(Int64(0)) { $0 + folderSize(of: URL(fileURLWithPath: $1.absolute)) }
+        let modelsBytes = paths.first(where: { $0.id == "models" })
+            .map { folderSize(of: URL(fileURLWithPath: $0.absolute)) } ?? 0
+        let stateBytes = totalBytes - modelsBytes
+        let modelDirs = currentModelScopeURLs()
+        let currentBytes = modelDirs.reduce(Int64(0)) { $0 + folderSize(of: $1) }
 
         let confirm = NSAlert()
-        confirm.messageText = tr("backup.title")
-        confirm.informativeText = tr("backup.confirm", formatBytes(Int(totalBytes)), cache.path)
-        confirm.addButton(withTitle: tr("backup.start"))
+        confirm.messageText = tr("export.title")
+        confirm.informativeText = tr("export.confirm",
+                                     formatBytes(Int(stateBytes)),
+                                     formatBytes(Int(currentBytes)),
+                                     formatBytes(Int(modelsBytes)))
+        confirm.addButton(withTitle: tr("export.start.current", formatBytes(Int(currentBytes))))
+        confirm.addButton(withTitle: tr("export.start.withModels", formatBytes(Int(modelsBytes))))
+        confirm.addButton(withTitle: tr("export.start.noModels"))
         confirm.addButton(withTitle: tr("settings.cancel"))
-        guard runClosableAlert(confirm) == .alertFirstButtonReturn else { return }
+        let response = runClosableAlert(confirm)
+
+        // What goes into the archive: state only, state + the model that is
+        // running right now together with its DFlash2 draft (keeps the
+        // export self-contained at a sane size — without the draft Splash
+        // serves the model without speculative decoding), or state + the
+        // whole cache. If the current model is not in the cache (custom
+        // path), fall back to state only.
+        let (exportModels, extraHomePaths): (Bool, [String])
+        switch response {
+        case .alertFirstButtonReturn:
+            let home = FileManager.default.homeDirectoryForCurrentUser
+            let rels = modelDirs.compactMap { dir -> String? in
+                guard dir.path.hasPrefix(home.path + "/") else { return nil }
+                return String(dir.path.dropFirst(home.path.count + 1))
+            }
+            (exportModels, extraHomePaths) = (false, rels)
+        case .alertSecondButtonReturn:
+            (exportModels, extraHomePaths) = (true, [])
+        case .alertThirdButtonReturn:
+            (exportModels, extraHomePaths) = (false, [])
+        default:
+            return
+        }
 
         let destination = modelBackupsDirectory()
-            .appendingPathComponent("models-\(Int(Date().timeIntervalSince1970)).tar")
+            .appendingPathComponent("state-\(Int(Date().timeIntervalSince1970)).tar")
+        // What the bar actually has to fill: state plus whatever model scope
+        // was chosen. Counting the whole cache into "no models" would leave
+        // the bar stuck at ~25 %.
+        let archiveBytes = stateBytes
+            + (exportModels ? modelsBytes : (extraHomePaths.isEmpty ? 0 : currentBytes))
         setBackupRunning(true)
-        showBackupProgress(tr("backup.progress", cache.lastPathComponent), totalBytes: totalBytes, destination: destination)
+        showBackupProgress(tr("export.progress"), totalBytes: archiveBytes, destination: destination)
 
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+        BackupManager.shared.export(
+            includeModels: exportModels,
+            extraHomePaths: extraHomePaths,
+            to: destination,
+            isCancelled: { [weak self] in self?.isBackupCancelled() ?? false },
+            progress: { _ in }
+        ) { [weak self] result in
             guard let self else { return }
-            let result = runCommand(
-                "/usr/bin/tar",
-                ["-cf", destination.path, "-C", cache.deletingLastPathComponent().path, cache.lastPathComponent],
-                isCancelled: { self.isBackupCancelled() }
-            )
-            let cancelled = self.isBackupCancelled()
             self.setBackupRunning(false)
-            self.backupProgressPoller?.invalidate()
-            self.backupProgressPoller = nil
-            DispatchQueue.main.async {
-                self.backupProgressSpinner?.stopAnimation(nil)
-                self.backupProgressSpinner?.isHidden = true
+            self.finishBackupProgressUI()
+            if result.ok {
+                self.backupProgressText?.stringValue = tr("export.done", destination.path)
+            } else {
                 self.backupProgressText?.stringValue = self.backupResultText(
-                    result: result,
-                    cancelled: cancelled,
-                    success: tr("backup.done", destination.path),
+                    result: CommandResult(status: 1, output: result.detail),
+                    cancelled: self.isBackupCancelled(),
+                    success: tr("export.done", destination.path),
                     failure: tr("backup.error"),
                     unknown: tr("backup.error.unknown")
                 )
-                self.backupCancelButton?.isHidden = true
-                self.backupCloseButton?.isHidden = false
             }
+            self.backupCancelButton?.isHidden = true
+            self.backupCloseButton?.isHidden = false
         }
     }
 
-    /// Restores the model cache from a backup archive, transactionally.
-    @objc func restoreModel() {
-        let cache = currentModelCacheURL()
-        let backups = listModelBackups()
-        guard !backups.isEmpty else {
+    /// Restores a state from a TAR archive chosen by the user (the counterpart
+    /// of "Zustand sichern …"): file dialog, confirmation with the archive
+    /// size, then the same progress window and quarantine-safety as the
+    /// snapshot restore. This is the worst-case path — new Mac, dead disk.
+    @objc func importState() {
+        let dialog = NSOpenPanel()
+        dialog.title = tr("menu.backup.import")
+        dialog.canChooseFiles = true
+        dialog.canChooseDirectories = false
+        dialog.allowsMultipleSelection = false
+        dialog.directoryURL = modelBackupsDirectory()
+        dialog.allowedFileTypes = ["tar"]
+        guard dialog.runModal() == .OK, let archive = dialog.url else { return }
+
+        // What the archive actually contains — shown in the confirmation so
+        // the user knows which parts of the state will be replaced.
+        let names = BackupManager.shared.protectedPaths()
+            .filter { FileManager.default.fileExists(atPath: $0.absolute) }
+            .map { tr($0.label) }
+            .joined(separator: ", ")
+        let confirm = NSAlert()
+        confirm.messageText = tr("import.title")
+        confirm.informativeText = tr("import.confirm",
+                                     archive.lastPathComponent,
+                                     names)
+        confirm.addButton(withTitle: tr("restore.start"))
+        confirm.addButton(withTitle: tr("settings.cancel"))
+        guard runClosableAlert(confirm) == .alertFirstButtonReturn else { return }
+
+        setBackupRunning(true)
+        // Indeterminate bar: the archive extraction has no reliable
+        // byte-by-byte total to poll.
+        showBackupProgress(tr("restore.progress.snapshot"),
+                           totalBytes: nil,
+                           destination: nil)
+
+        BackupManager.shared.importArchive(at: archive, progress: { _ in }) { [weak self] result in
+            guard let self else { return }
+            self.setBackupRunning(false)
+            self.finishBackupProgressUI()
+            if result.ok {
+                self.backupProgressText?.stringValue = tr("import.done",
+                                                          archive.lastPathComponent,
+                                                          result.detail)
+            } else if result.detail == "mount" {
+                self.backupProgressText?.stringValue = tr("restore.error.mount")
+            } else {
+                self.backupProgressText?.stringValue = tr("import.error")
+            }
+            self.backupCancelButton?.isHidden = true
+            self.backupCloseButton?.isHidden = false
+        }
+    }
+
+    /// Lists all APFS snapshots and offers a restore of the selected one.
+    @objc func snapshotList() {
+        let entries = BackupManager.shared.listSnapshots()
+        guard !entries.isEmpty else {
             let alert = NSAlert()
-            alert.messageText = tr("restore.error.none")
-            alert.informativeText = tr("restore.error.none.detail", modelBackupsDirectory().path)
+            alert.messageText = tr("snapshot.error.none")
+            alert.informativeText = tr("snapshot.error.none.detail")
             runClosableAlert(alert)
             return
         }
-
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd HH:mm"
         let popup = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 0, height: 0), pullsDown: false)
-        popup.addItems(withTitles: backups.map { $0.lastPathComponent })
-        let accessory = NSView(frame: NSRect(x: 0, y: 0, width: 500, height: 40))
+        popup.addItems(withTitles: entries.map { formatter.string(from: $0.date) })
+        let accessory = NSView(frame: NSRect(x: 0, y: 0, width: 440, height: 40))
         let label = NSTextField(labelWithString: tr("restore.field"))
         label.frame = NSRect(x: 0, y: 8, width: 150, height: 24)
-        popup.frame = NSRect(x: 155, y: 8, width: 335, height: 26)
+        popup.frame = NSRect(x: 155, y: 8, width: 275, height: 26)
         accessory.addSubview(label)
         accessory.addSubview(popup)
 
         let alert = NSAlert()
-        alert.messageText = tr("restore.title")
-        alert.informativeText = tr("restore.info", cache.path)
+        alert.messageText = tr("snapshot.title")
+        alert.informativeText = tr("snapshot.info")
         alert.accessoryView = accessory
         alert.addButton(withTitle: tr("restore.start"))
         alert.addButton(withTitle: tr("settings.cancel"))
         guard runClosableAlert(alert) == .alertFirstButtonReturn else { return }
         let index = popup.indexOfSelectedItem
-        guard index >= 0, index < backups.count else { return }
-        let archive = backups[index]
+        guard index >= 0, index < entries.count else { return }
+        runRestore(entries[index])
+    }
 
-        let parent = cache.deletingLastPathComponent()
-        try? FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
-
-        // Move the existing cache aside before extracting, so a failed
-        // extraction can put it back and never leaves a half-restore behind.
-        var asideURL: URL?
-        if FileManager.default.fileExists(atPath: cache.path) {
-            let stamp = Int(Date().timeIntervalSince1970)
-            asideURL = parent.appendingPathComponent(cache.lastPathComponent + "-\(stamp)-old", isDirectory: true)
-            do {
-                try FileManager.default.moveItem(at: cache, to: asideURL!)
-            } catch {
-                let moveAlert = NSAlert()
-                moveAlert.messageText = tr("restore.error")
-                moveAlert.informativeText = error.localizedDescription
-                runClosableAlert(moveAlert)
-                return
-            }
+    /// Restores the last known good anchor — the newest snapshot taken while
+    /// both services were healthy.
+    @objc func restoreKnownGood() {
+        guard let entry = BackupManager.shared.lastKnownGoodEntry else {
+            let alert = NSAlert()
+            alert.messageText = tr("restore.error.none")
+            alert.informativeText = tr("restore.error.none.anchor")
+            runClosableAlert(alert)
+            return
         }
+        runRestore(entry)
+    }
+
+    /// Creates a snapshot right now (manual trigger).
+    @objc func backupNow() {
+        setBackupRunning(true)
+        showBackupProgress(tr("snapshot.now.progress"), totalBytes: nil, destination: nil)
+        BackupManager.shared.manualSnapshot { [weak self] entry, healthy in
+            guard let self else { return }
+            self.setBackupRunning(false)
+            self.finishBackupProgressUI()
+            if let entry {
+                self.backupProgressText?.stringValue = healthy
+                    ? tr("snapshot.now.done", entry.name)
+                    : tr("snapshot.now.unhealthy")
+            } else {
+                self.backupProgressText?.stringValue = tr("snapshot.now.failed")
+            }
+            self.backupCancelButton?.isHidden = true
+            self.backupCloseButton?.isHidden = false
+        }
+    }
+
+    /// The backup log window (~/.splashbar/backup.log).
+    @objc func showBackupLog() {
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 680, height: 440),
+            styleMask: [.titled, .closable],
+            backing: .buffered,
+            defer: false
+        )
+        window.title = tr("snapshot.log.title")
+        window.isReleasedWhenClosed = false
+        let scroll = NSScrollView(frame: NSRect(x: 0, y: 32, width: 680, height: 408))
+        scroll.hasVerticalScroller = true
+        scroll.autoresizingMask = [.width, .height]
+        let textView = NSTextView(frame: scroll.bounds)
+        textView.isEditable = false
+        textView.isRichText = false
+        textView.font = NSFont.monospacedSystemFont(ofSize: 11, weight: .regular)
+        textView.string = BackupManager.shared.readLog()
+        scroll.documentView = textView
+        backupLogTextView = textView
+
+        let button = NSButton(frame: NSRect(x: 556, y: 6, width: 116, height: 24))
+        button.bezelStyle = .rounded
+        button.title = tr("backup.log.clear")
+        button.target = self
+        button.action = #selector(clearBackupLog(_:))
+        button.autoresizingMask = [.minXMargin, .minYMargin]
+
+        let content = NSView(frame: NSRect(x: 0, y: 0, width: 680, height: 440))
+        content.addSubview(scroll)
+        content.addSubview(button)
+        window.contentView = content
+        window.center()
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    /// Clears the backup log after a confirmation so fresh errors are easy
+    /// to follow in the log window.
+    @objc private func clearBackupLog(_ sender: Any?) {
+        let confirm = NSAlert()
+        confirm.messageText = tr("backup.log.clear")
+        confirm.informativeText = tr("backup.log.clear.confirm")
+        confirm.addButton(withTitle: tr("backup.log.clear"))
+        confirm.addButton(withTitle: tr("settings.cancel"))
+        guard runClosableAlert(confirm) == .alertFirstButtonReturn else { return }
+        BackupManager.shared.clearLog()
+        backupLogTextView?.string = ""
+    }
+
+    /// Shared restore flow: confirmation dialog, progress window, result.
+    private func runRestore(_ entry: SnapshotEntry) {
+        let confirm = NSAlert()
+        confirm.messageText = tr("restore.title")
+        confirm.informativeText = tr("restore.confirm.snapshot", entry.name)
+        confirm.addButton(withTitle: tr("restore.start"))
+        confirm.addButton(withTitle: tr("settings.cancel"))
+        guard runClosableAlert(confirm) == .alertFirstButtonReturn else { return }
 
         setBackupRunning(true)
-        showBackupProgress(tr("restore.progress", archive.lastPathComponent), totalBytes: nil, destination: nil)
+        showBackupProgress(tr("restore.progress.snapshot"), totalBytes: nil, destination: nil)
 
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+        BackupManager.shared.restore(from: entry, dryRun: false) { [weak self] step in
             guard let self else { return }
-            let result = runCommand(
-                "/usr/bin/tar",
-                ["-xf", archive.path, "-C", parent.path],
-                isCancelled: { self.isBackupCancelled() }
-            )
-            let cancelled = self.isBackupCancelled()
-            let extracted = FileManager.default.fileExists(atPath: cache.path)
-            var failureDetail: String?
-            if result.status != 0 || !extracted {
-                // Roll the transaction back: remove the partial extraction and
-                // move the old cache back into place.
-                try? FileManager.default.removeItem(at: cache)
-                if let asideURL {
-                    do {
-                        try FileManager.default.moveItem(at: asideURL, to: cache)
-                    } catch {
-                        failureDetail = error.localizedDescription
-                    }
-                }
-            } else if let asideURL {
-                try? FileManager.default.removeItem(at: asideURL)
-            }
-            self.setBackupRunning(false)
-            self.backupProgressPoller?.invalidate()
-            self.backupProgressPoller = nil
             DispatchQueue.main.async {
-                self.backupProgressSpinner?.stopAnimation(nil)
-                self.backupProgressSpinner?.isHidden = true
-                self.backupProgressBar?.isHidden = true
-                if let failureDetail {
-                    self.backupProgressText?.stringValue = tr("restore.error", failureDetail)
-                } else {
-                    self.backupProgressText?.stringValue = self.backupResultText(
-                        result: result,
-                        cancelled: cancelled,
-                        success: tr("restore.done"),
-                        failure: tr("restore.error"),
-                        unknown: tr("restore.error.unknown")
-                    )
-                }
-                self.backupCancelButton?.isHidden = true
-                self.backupCloseButton?.isHidden = false
+                self.updateRestoreProgressText(step)
+            }
+        } completion: { [weak self] result in
+            guard let self else { return }
+            self.setBackupRunning(false)
+            self.finishBackupProgressUI()
+            if result.ok {
+                self.backupProgressText?.stringValue = tr("restore.done", result.detail)
+            } else if result.detail.contains("mount") {
+                // The full step-by-step guidance does not fit the progress
+                // window's label — show it as a real dialog instead.
+                self.backupProgressText?.stringValue = tr("restore.error.mount.detail")
+                let alert = NSAlert()
+                alert.messageText = tr("restore.error.mount.title")
+                alert.informativeText = tr("restore.error.mount")
+                self.runClosableAlert(alert)
+            } else {
+                self.backupProgressText?.stringValue = tr("restore.error.snapshot", result.detail)
+            }
+            self.backupCancelButton?.isHidden = true
+            self.backupCloseButton?.isHidden = false
+        }
+    }
+
+    /// Maps a restore step (reported from the backup queue) onto text.
+    private func updateRestoreProgressText(_ step: String) {
+        switch step {
+        case "stop":
+            backupProgressText?.stringValue = tr("restore.step.stop")
+        case "start":
+            backupProgressText?.stringValue = tr("restore.step.start")
+        default:
+            if step.hasPrefix("copy:") {
+                let labelKey = String(step.dropFirst(5))
+                backupProgressText?.stringValue = tr("restore.step.copy", tr(labelKey))
+            } else if step.hasPrefix("swap:") {
+                let labelKey = String(step.dropFirst(5))
+                backupProgressText?.stringValue = tr("restore.step.swap", tr(labelKey))
             }
         }
     }
@@ -2444,6 +2715,25 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return tr(failure, result.output.isEmpty ? unknown : result.output)
         }
         return success
+    }
+
+    /// Finalizes the shared progress window when a job finished: stops the
+    /// spinner, kills the poller and clears the bar — a determinate bar is
+    /// filled to 100 %, an indeterminate one is hidden (a frozen indeterminate
+    /// sliver would otherwise look like a stuck job).
+    private func finishBackupProgressUI() {
+        backupProgressPoller?.invalidate()
+        backupProgressPoller = nil
+        backupProgressSpinner?.stopAnimation(nil)
+        backupProgressSpinner?.isHidden = true
+        if let bar = backupProgressBar {
+            if bar.isIndeterminate {
+                bar.stopAnimation(nil)
+                bar.isHidden = true
+            } else {
+                bar.doubleValue = bar.maxValue
+            }
+        }
     }
 
     /// The shared progress window for backup and restore. `totalBytes` of
@@ -3187,6 +3477,124 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 }
 
 let app = NSApplication.shared
+
+// Headless CLI mode (used by the macOS 27 self-test and by the user):
+//   splashbar-cli --self-test      snapshot + mount + delete the test volume
+//   splashbar-cli --snapshot       create one snapshot now
+//   splashbar-cli --status         known-good anchor, last backup, service state
+//   splashbar-cli --restore-dry    mount the anchor, rsync all paths to a
+//                                  temp dir (no services stopped, nothing touched)
+//   splashbar-cli --restore        REAL restore from the anchor: stops
+//                                  gateway + Splash, restores all paths,
+//                                  restarts, health-checks (run from a shell
+//                                  OUTSIDE the gateway — the gateway stops
+//                                  mid-restore and comes back after)
+if CommandLine.arguments.contains("--self-test") ||
+   CommandLine.arguments.contains("--snapshot") ||
+   CommandLine.arguments.contains("--status") ||
+   CommandLine.arguments.contains("--restore") ||
+   CommandLine.arguments.contains("--restore-dry") ||
+   CommandLine.arguments.contains("--export-state") {
+    let manager = BackupManager.shared
+    manager.configure(serverURL: SplashBarSettings.defaultServerURL)
+    if CommandLine.arguments.contains("--self-test") {
+        let passed = manager.enable()
+        print(passed ? "SELF_TEST_OK" : "SELF_TEST_FAILED")
+    } else if CommandLine.arguments.contains("--snapshot") {
+        // manualSnapshot completes on the main queue — spin the run loop
+        // until the entry arrives (the app loop never starts in CLI mode).
+        var entry: SnapshotEntry?
+        var healthy = false
+        manager.manualSnapshot { e, h in entry = e; healthy = h }
+        let deadline = Date().addingTimeInterval(180)
+        while entry == nil && Date() < deadline {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        }
+        if let entry {
+            print("SNAPSHOT_OK \(entry.name)")
+            print(healthy ? "HEALTH=ok" : "HEALTH=unhealthy (anchor not set)")
+        } else {
+            print("SNAPSHOT_FAILED")
+        }
+    } else if CommandLine.arguments.contains("--restore") {
+        // Real restore from the anchor. The gateway (and with it any agent
+        // hosted by it) is stopped mid-restore and started again afterwards.
+        let entry = manager.lastKnownGoodEntry
+        if let entry {
+            var outcome: BackupOutcome?
+            manager.restore(from: entry, dryRun: false, progress: { line in
+                print("restore: \(line)")
+            }) {
+                outcome = $0
+            }
+            let deadline = Date().addingTimeInterval(1800)
+            while outcome == nil && Date() < deadline {
+                RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+            }
+            if let outcome {
+                print(outcome.ok
+                      ? "RESTORE_OK [\(entry.name)] \(outcome.detail)"
+                      : "RESTORE_FAILED \(outcome.detail)")
+            }
+        } else {
+            print("RESTORE_NO_ANCHOR")
+        }
+    } else if CommandLine.arguments.contains("--restore-dry") {
+        // Dry run of the whole restore chain against the anchor: mount,
+        // rsync every protected path into a temp dir, unmount. No services
+        // are stopped, no live files are touched.
+        let entry = manager.lastKnownGoodEntry ?? manager.listSnapshots().first
+        if let entry {
+            var outcome: BackupOutcome?
+            manager.restore(from: entry, dryRun: true, progress: { _ in }) {
+                outcome = $0
+            }
+            let deadline = Date().addingTimeInterval(1800)
+            while outcome == nil && Date() < deadline {
+                RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+            }
+            if let outcome {
+                print(outcome.ok
+                      ? "RESTORE_DRY_OK [\(entry.name)] \(outcome.detail)"
+                      : "RESTORE_DRY_FAILED \(outcome.detail)")
+            }
+        } else {
+            print("RESTORE_DRY_NO_SNAPSHOT")
+        }
+    } else if CommandLine.arguments.contains("--export-state") {
+        // Emergency export of the protected state (no model cache) — the
+        // headless equivalent of the app's "Sichern (nur Zustand)".
+        let dest = URL(fileURLWithPath: NSHomeDirectory())
+            .appendingPathComponent("SplashBar-Backups")
+            .appendingPathComponent("state-\(Int(Date().timeIntervalSince1970)).tar")
+        try? FileManager.default.createDirectory(
+            at: dest.deletingLastPathComponent(), withIntermediateDirectories: true)
+        var outcome: BackupOutcome?
+        manager.export(includeModels: false, to: dest,
+                       progress: { _ in }) { outcome = $0 }
+        let deadline = Date().addingTimeInterval(1800)
+        while outcome == nil && Date() < deadline {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+        }
+        if let outcome {
+            print(outcome.ok ? "EXPORT_OK \(dest.path)" : "EXPORT_FAILED \(outcome.detail)")
+        }
+    } else {
+        let health = manager.healthCheck()
+        let anchor = manager.lastKnownGoodEntry?.name ?? "-"
+        let last = manager.lastBackupDate.map {
+            let formatter = DateFormatter()
+            formatter.dateFormat = "yyyy-MM-dd HH:mm"
+            return formatter.string(from: $0)
+        } ?? "-"
+        print("known-good: \(anchor)")
+        print("last backup: \(last)")
+        print("gateway: \(health.gateway ? "running" : "stalled")")
+        print("splash: \(health.splash ? "ok" : "stalled")")
+    }
+    exit(0)
+}
+
 let delegate = AppDelegate()
 app.delegate = delegate
 app.setActivationPolicy(.accessory)

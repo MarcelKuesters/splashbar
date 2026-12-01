@@ -12,6 +12,7 @@ SRC_FILES=(
     "$SRC/ModelCatalog.swift"
     "$SRC/HuggingFaceDownloader.swift"
     "$SRC/DownloadManager.swift"
+    "$SRC/BackupManager.swift"
     "$SRC/main.swift"
 )
 swiftc -O -swift-version 5 -target arm64-apple-macos26.4 -o "$APP/Contents/MacOS/SplashBar" "${SRC_FILES[@]}" -framework Cocoa
@@ -28,7 +29,7 @@ cat > "$APP/Contents/Info.plist" <<'EOF'
  <key>CFBundleExecutable</key><string>SplashBar</string>
  <key>CFBundleIconFile</key><string>AppIcon</string>
  <key>CFBundlePackageType</key><string>APPL</string>
- <key>CFBundleShortVersionString</key><string>1.1.0</string>
+ <key>CFBundleShortVersionString</key><string>1.2.0</string>
  <key>CFBundleDevelopmentRegion</key><string>de</string>
  <key>CFBundleLocalizations</key><array>
   <string>de</string>

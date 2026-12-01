@@ -5,6 +5,9 @@
 "context.auto" = "Automatique";
 "menu.chat" = "Ouvrir le chat dans le navigateur";
 "menu.log" = "Afficher le journal";
+"menu.log.clear.confirm" = "Vider vraiment le journal Splash ? Le serveur continue d'écrire dans le même fichier ; seules les anciennes lignes sont perdues.";
+"menu.log.clear" = "Effacer le journal";
+"menu.log.open" = "Afficher …";
 "menu.quit" = "Quitter SplashBar";
 "menu.restart" = "Redémarrer";
 "menu.settings" = "Réglages …";
@@ -127,30 +130,18 @@ L'opération est en cours ; veuillez attendre qu'elle soit terminée.";
 "version.cancelconfirm.keep" = "Continuer le téléchargement";
 "version.cancelling" = "Interruption du téléchargement et suppression du dossier …";
 "version.cancelled" = "Le téléchargement de Splash %1$@ a été interrompu. Les fichiers créés et le dossier ~/.splashbar/splash-versions/%1$@ ont été supprimés. La version de Splash précédemment active reste sélectionnée.";
-"menu.backup" = "Sauvegarder le modèle…";
-"menu.restore" = "Restaurer le modèle…";
 "settings.field.modelcache" = "Dossier du cache des modèles";
-"backup.title" = "Sauvegarder le modèle";
-"backup.confirm" = "Copier %1$@ de fichiers du modèle vers une archive de sauvegarde dans ~/SplashBar-Backups ? Le cache actuel dans %2$s n’est pas modifié. Cela prendra quelques minutes et nécessite environ %1$@ d’espace libre.";
-"backup.start" = "Sauvegarder";
-"backup.progress" = "Création de l’archive de sauvegarde de « %s » …";
 "backup.cancelling" = "Arrêt de la sauvegarde …";
 "backup.cancelled" = "La sauvegarde a été arrêtée. L’archive partiellement créée a été supprimée ; rien d’autre n’a changé.";
-"backup.done" = "Modèle sauvegardé dans %s. Vous pouvez maintenant supprimer le cache du modèle en toute sécurité.";
 "backup.error" = "La sauvegarde a échoué : %s";
 "backup.error.empty" = "Aucun fichier de modèle";
 "backup.error.empty.detail" = "Le cache du modèle dans %s est vide ou n’existe pas ; il n’y a rien à sauvegarder.";
 "backup.error.unknown" = "une erreur inconnue";
 "restore.title" = "Restaurer le modèle";
-"restore.info" = "Remplacer le cache du modèle dans %s par une archive de sauvegarde ? Le cache actuel est d’abord mis de côté et remis en place si l’archive ne s’extrait pas proprement.";
 "restore.field" = "Archive de sauvegarde";
 "restore.start" = "Restaurer";
 "restore.progress" = "Restauration du modèle depuis %s …";
-"restore.done" = "Modèle restauré. Démarrez le serveur pour le recharger.";
-"restore.error" = "La restauration a échoué ; l’état précédent a été rétabli : %s";
 "restore.error.none" = "Aucune sauvegarde trouvée";
-"restore.error.none.detail" = "Il n’y a pas encore d’archives de sauvegarde dans %s. Créez-en d’abord une avec « Sauvegarder le modèle… », puis revenez ici si vous supprimez un jour le cache du modèle.";
-"restore.error.unknown" = "une erreur inconnue";
 
 // Model downloads (added with the download feature; English fallback text)
 "menu.download" = "Download models …";
@@ -196,3 +187,66 @@ L'opération est en cours ; veuillez attendre qu'elle soit terminée.";
 "download.delete.failed.title" = "Delete Failed";
 
 "download.ram" = "Nécessite environ %1$@ Go de RAM";
+
+// MARK: - Hermes backup (APFS snapshots)
+//--------------------------------------------------
+// Snapshot-based state restore for Hermes/Splash/ SplashBar.
+"menu.backup.knowngood" = "Dernier bon état";
+"menu.backup.snapshot" = "Instantanés…";
+"menu.backup.now" = "Créer un instantané maintenant";
+"menu.backup.state" = "Exporter l’état…";
+"menu.backup.log" = "Journal de sauvegarde…";
+"backup.log.clear" = "Effacer le journal";
+"backup.log.clear.confirm" = "Effacer vraiment tout le journal de sauvegarde ? Les anciennes entrées seront perdues.";
+"backup.age.now" = "à l’instant";
+"backup.age.minutes" = "il y a %d min";
+"backup.age.hours" = "il y a %d h";
+"backup.age.days" = "il y a %d jours";
+"backup.path.hermes" = "Agent Hermes";
+"backup.path.splashbar" = "SplashBar";
+"backup.path.splash" = "Serveur Splash";
+"backup.path.models" = "Modèles de langage";
+"export.title" = "Exporter l’état";
+"export.confirm" = "Sauvegarde l’état complet (sans modèles : %1$@) dans ~/SplashBar-Backups ? Options : modèle actuel + %2$@, tous les modèles + %3$@ (récupérables). Selon l’étendue, cela prend quelques minutes.";
+"export.start.withModels" = "Sauvegarder (tous les modèles, + %s)";
+"export.start.noModels" = "Sauvegarder (état uniquement)";
+"export.start.current" = "Sauvegarder (modèle actuel, + %s)";
+"export.progress" = "Création de l’archive TAR de l’état …";
+"export.done" = "État exporté vers %s";
+"snapshot.title" = "Instantanés APFS";
+"snapshot.info" = "Choisissez un instantané à restaurer. Hermes et Splash sont redémarrés ; les conversations en cours sont interrompues.";
+"snapshot.error.none" = "Aucun instantané trouvé";
+"snapshot.error.none.detail" = "Aucun instantané pour l’instant. Choisissez « Créer un instantané maintenant » ou attendez que le minuteur en crée un premier.";
+"snapshot.now.progress" = "Création de l’instantané …";
+"snapshot.now.done" = "Instantané créé : %s";
+"snapshot.now.unhealthy" = "Instantané créé, mais l’état du système était anormal (gateway ou splash) — « Dernier état connu bon » n’a pas été modifié.";
+"snapshot.now.failed" = "L’instantané n’a pas pu être créé. Voir le journal de sauvegarde.";
+"snapshot.log.title" = "Journal de sauvegarde";
+"restore.progress.snapshot" = "Restauration de l’instantané …";
+"restore.confirm.snapshot" = "Restaurer l’instantané %s ? Hermes et Splash sont redémarrés ; les conversations en cours sont interrompues. L’état actuel (défectueux) est d’abord déplacé en quarantaine — pas supprimé.";
+"restore.step.stop" = "Arrêt de Hermes et Splash …";
+"restore.step.start" = "Démarrage de Hermes et Splash …";
+"restore.step.copy" = "Restauration de %s …";
+"restore.step.swap" = "Mise en place de %s depuis l'instantané …";
+"restore.done" = "Restauré : %s. Hermes et Splash fonctionnent à nouveau.";
+"restore.error.snapshot" = "Échec de la restauration : %s. Voir le journal de sauvegarde.";
+"restore.error.mount.detail" = "Les détails techniques sont dans le journal de sauvegarde.";
+"restore.error.mount.title" = "Restauration échouée : autorisation manquante";
+"restore.error.mount" = "La restauration a échoué : SplashBar n'était pas autorisée à accéder au snapshot (après chaque mise à jour de l'app, macOS redemande cette autorisation — ce n'est pas un risque de sécurité grave, juste un accès en lecture à votre propre disque).
+
+Pour corriger :
+1. Ouvrez Réglages Système
+2. Confidentialité et sécurité → Accès complet au disque
+3. Désactivez puis réactivez SplashBar (saisissez votre mot de passe)
+4. Quittez et relancez SplashBar
+
+Relancez ensuite simplement la restauration.";
+"restore.error.none.anchor" = "Aucun ancrage « dernier bon état » pour l’instant. Le minuteur le définit dès que les deux services sont sains.";
+"setup.backup.title" = "Sauvegarde Hermes : auto-test échoué";
+"setup.backup.fail" = "L’auto-test APFS a échoué — les instantanés ne peuvent pas (encore) être créés. Voir le journal de sauvegarde. Les instantanés ne fonctionnent que sur APFS réel (pas de VM avec disques virtuels).";
+"backup.path.archive" = "Extraction de l'archive";
+"menu.backup.import" = "Restaurer l'état depuis une archive …";
+"import.title" = "Restaurer l'état depuis une archive";
+"import.confirm" = "L'archive sélectionnée (%s) remplacera l'état actuel de %s. Les conversations en cours seront interrompues; l'état actuel est mis en quarantaine et jamais supprimé. Continuer ?";
+"import.done" = "Restauré depuis %s : %s. Hermes et Splash tournent à nouveau.";
+"import.error" = "La restauration depuis l'archive a échoué. Détails dans le journal de sauvegarde.";
