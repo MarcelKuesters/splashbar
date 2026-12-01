@@ -2,8 +2,8 @@
 
 **Sprache: [English](SETTINGS.md) | Deutsch**
 
-SplashBar ist ein **Controller**, kein Server: sie enthält keine eigene
-Inferenz-Engine. Sie arbeitet auf zwei unabhängigen Untersystemen, und
+SplashBar ist ein **Controller**, kein Server: Es enthält keine eigene
+Inferenz-Engine. Es arbeitet auf zwei unabhängigen Untersystemen, und
 fast jede Einstellung gehört genau zu einem davon:
 
 ```
@@ -62,10 +62,9 @@ LaunchAgenten — sie braucht nie ein „Speichern".
 
 Der Menüeintrag öffnet ein eigenes Download-Fenster — kein Teil der
 Einstellungen — mit dem Katalog der drei unterstützten GGUF-Modelle
-(Qwen3.6-35B-A3B, Qwen3.8-27B, Ternary-Bonsai-2-27B) und der kleineren
-Quant-Varianten für 24-GB-Macs. Jede Zeile nennt Downloadgröße und
-RAM-Bedarf; pro Modell wählt der Katalog die Variante, die zum
-Arbeitsspeicher des Macs passt.
+(Qwen3.6-35B-A3B, Qwen3.8-27B, Ternary-Bonsai-2-27B). Jede Zeile 
+nennt Downloadgröße und RAM-Bedarf; pro Modell wählt der Katalog 
+die Variante, die zum Arbeitsspeicher des Macs passt.
 
 - Ein Download holt das **komplette Paket**: das GGUF der Variante, genau
   einen Vision-Projector (ein GGUF, dessen Name `mmproj` enthält, BF16
