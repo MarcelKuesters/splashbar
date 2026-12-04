@@ -36,6 +36,11 @@ struct ModelCatalog {
         // Macs. Flash-Next (64-113 GB) and Ornith (128 GB) fit no consumer
         // Mac; Flint is a text-only family without a GGUF package we tested.
         self.allEntries = [
+            // Qwen4-35B-A3B — Newest, 1M-token context
+            Entry(id: "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M", name: "Qwen4-35B-A3B",
+                  memoryGB: 24, downloadGB: 37,
+                  aboutKey: "model.about.newest", isMLX: false),
+
             // Qwen3.6-35B-A3B — Fast all-rounder
             Entry(id: "unsloth/Qwen3.6-35B-A3B-GGUF:UD-Q4_K_M", name: "Qwen3.6-35B-A3B",
                   memoryGB: 36, downloadGB: 24,
