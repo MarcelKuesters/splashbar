@@ -181,10 +181,10 @@ class DownloadManager {
                 let modelRepo = baseRepo(of: entry.id)
                 var targets: [(keyName: String, filePath: String, repo: String, dest: URL, sha: String?)] = []
                 for filePath in selected {
-                    targets.append((filePath, filePath, modelRepo, modelIDDir, repoInfo.fileHashes[filePath]))
+                    targets.append((filePath, filePath, modelRepo, modelIDDir, contentSHA256(of: repoInfo.fileHashes[filePath])))
                 }
                 for filePath in projectors {
-                    targets.append((filePath, filePath, modelRepo, modelIDDir, repoInfo.fileHashes[filePath]))
+                    targets.append((filePath, filePath, modelRepo, modelIDDir, contentSHA256(of: repoInfo.fileHashes[filePath])))
                 }
                 var totalBytes: Int64 = targets.reduce(Int64(0)) { $0 + (repoInfo.fileSizes[$1.filePath] ?? 0) }
 
@@ -315,7 +315,7 @@ class DownloadManager {
                                 // keyName only names the progress key
                                 // ("DFlash2/…"); URL and destination come
                                 // from filePath at the call site.
-                                targets.append(("DFlash2/" + filePath, filePath, baseRepo(of: draftRepo), draftSnapshot, draftInfo.fileHashes[filePath]))
+                                targets.append(("DFlash2/" + filePath, filePath, baseRepo(of: draftRepo), draftSnapshot, contentSHA256(of: draftInfo.fileHashes[filePath])))
                                 totalBytes += draftInfo.fileSizes[filePath] ?? 0
                             }
                         case .failure(let draftError):
