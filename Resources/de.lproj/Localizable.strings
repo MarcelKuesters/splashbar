@@ -181,6 +181,7 @@ Der Vorgang läuft; bitte warte, bis er abgeschlossen ist.";
 "model.about.textonly" = "Nur Text";
 "model.about.largest" = "Größtes Modell";
 "model.about.smallest" = "Kleinster Download";
+"model.about.newest" = "Neuestes Modell, 1M-Token-Kontext";
 
 // Deleting an installed model ("..." menu)
 "download.delete" = "Löschen …";

@@ -29,6 +29,17 @@ jobs:
             SplashBar.dmg
             SplashBar.dmg.sha256
           body: |
+            **Neu in 1.3.0 — Qwen4-35B-A3B** (the Qwen4 generation, 1M-token context):
+
+            - Model catalog mirrors upstream Splash 1.7.6: Qwen4-35B-A3B
+              (`unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M`, 37 GB package) alongside
+              the proven Qwen3.6/3.8 entries.
+            - Downloads understand folder-split GGUFs (Qwen4's shards live in a
+              `VARIANT/` subfolder) and fetch Qwen4's draft from
+              RadixArk — plain git files are placed unverified like
+              huggingface_hub does, and the URL cache can no longer poison
+              retries after a connection cut.
+
             **Install:** open the DMG and drag **SplashBar** into **Applications**.
 
             **First launch:** this build is ad-hoc signed only (no Apple

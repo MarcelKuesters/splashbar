@@ -177,6 +177,7 @@
 "model.about.textonly" = "Text only";
 "model.about.largest" = "Largest model";
 "model.about.smallest" = "Smallest download";
+"model.about.newest" = "Newest, 1M-token context";
 
 // Deleting an installed model ("..." menu)
 "download.delete" = "Delete…";

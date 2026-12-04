@@ -181,10 +181,10 @@ class DownloadManager {
                 let modelRepo = baseRepo(of: entry.id)
                 var targets: [(keyName: String, filePath: String, repo: String, dest: URL, sha: String?)] = []
                 for filePath in selected {
-                    targets.append((filePath, filePath, modelRepo, modelIDDir, repoInfo.fileHashes[filePath]))
+                    targets.append((filePath, filePath, modelRepo, modelIDDir, contentSHA256(of: repoInfo.fileHashes[filePath])))
                 }
                 for filePath in projectors {
-                    targets.append((filePath, filePath, modelRepo, modelIDDir, repoInfo.fileHashes[filePath]))
+                    targets.append((filePath, filePath, modelRepo, modelIDDir, contentSHA256(of: repoInfo.fileHashes[filePath])))
                 }
                 var totalBytes: Int64 = targets.reduce(Int64(0)) { $0 + (repoInfo.fileSizes[$1.filePath] ?? 0) }
 
@@ -282,13 +282,13 @@ class DownloadManager {
                 }
 
                 // The family's DFlash2 draft lives in its own repository
-                // (incoai/<family>-DFlash2); Splash reads it from the Hub
+                // (incoai/<family>-DFlash2, or the full repo an override
+                // names — see draftRepoID); Splash reads it from the Hub
                 // cache. The engine's model-check names the family from the
                 // GGUF's configuration, not from the repo name — Bonsai
                 // (no public draft) belongs to the Qwen3.8-27B family, so
                 // its draft is the one to fetch.
-                let familyOverride = draftFamilyOverrides[familyName(of: entry.id)]
-                let draftRepo = "incoai/\(familyOverride ?? familyName(of: entry.id))-DFlash2"
+                let draftRepo = draftRepoID(for: entry.id)
                 HuggingFaceAPI.listRepoFiles(modelID: draftRepo) { [weak self] draftResult in
                     guard let self = self else { return }
                     DispatchQueue.main.async {
@@ -315,7 +315,7 @@ class DownloadManager {
                                 // keyName only names the progress key
                                 // ("DFlash2/…"); URL and destination come
                                 // from filePath at the call site.
-                                targets.append(("DFlash2/" + filePath, filePath, baseRepo(of: draftRepo), draftSnapshot, draftInfo.fileHashes[filePath]))
+                                targets.append(("DFlash2/" + filePath, filePath, baseRepo(of: draftRepo), draftSnapshot, contentSHA256(of: draftInfo.fileHashes[filePath])))
                                 totalBytes += draftInfo.fileSizes[filePath] ?? 0
                             }
                         case .failure(let draftError):

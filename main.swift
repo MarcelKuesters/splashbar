@@ -329,6 +329,26 @@ func localModels(in rootPath: String, source: String) -> [LocalModel] {
                         guard !variant.isEmpty else { continue }
                         add("\(components[0])/\(repoName):\(variant)")
                     }
+                    // Folder-split layouts (Qwen4's GGUF): the variant names
+                    // a SUBFOLDER of the snapshot holding the split parts,
+                    // which no root file names. Splash selects such a folder
+                    // by :VARIANT, so offer the ID the same way.
+                    let snapshotURL = snapshots.appendingPathComponent(snapshot, isDirectory: true)
+                    for sub in ((try? FileManager.default.contentsOfDirectory(atPath: snapshotURL.path)) ?? []) {
+                        let subURL = snapshotURL.appendingPathComponent(sub, isDirectory: true)
+                        var isDir: ObjCBool = false
+                        guard FileManager.default.fileExists(atPath: subURL.path, isDirectory: &isDir), isDir.boolValue else { continue }
+                        let servable = ((try? FileManager.default.contentsOfDirectory(atPath: subURL.path)) ?? [])
+                            .filter { $0.hasSuffix(".gguf") }
+                            .filter { name in
+                                // MTP heads and importance matrices are
+                                // companions beside a model, never targets.
+                                let s = name.lowercased()
+                                return !s.hasPrefix("mtp-") && !s.hasPrefix("imatrix")
+                            }
+                        guard !servable.isEmpty else { continue }
+                        add("\(components[0])/\(repoName):\(sub)")
+                    }
                 }
             }
         }
@@ -2326,7 +2346,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// The Hugging Face cache directories needed to serve the configured
     /// model: the model repo itself and — because Splash uses the DFlash2
     /// draft for speculative decoding — the family's draft repo
-    /// (incoai/<family>-DFlash2), if it is in the cache. The `:VARIANT`
+    /// (draftRepoID: incoai/<family>-DFlash2, or the full repo an override
+    /// names), if it is in the cache. The `:VARIANT`
     /// part of a model ID names a file inside the repo, not a directory.
     func currentModelScopeURLs() -> [URL] {
         let raw = settings.modelID
@@ -2336,10 +2357,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         var dirs = [cache.appendingPathComponent(
             "models--" + repo.replacingOccurrences(of: "/", with: "--"))]
         // The draft lives in its own repo, named after the REPORTED family
-        // (see draftFamilyOverrides — Ternary-Bonsai maps to Qwen3.8-27B).
-        let family = draftFamilyOverrides[familyName(of: raw)] ?? familyName(of: raw)
-        let draft = cache.appendingPathComponent(
-            "models--incoai--\(family)-DFlash2")
+        // (see draftFamilyOverrides — Ternary-Bonsai maps to Qwen3.8-27B,
+        // Qwen4 to RadixArk's draft repository).
+        let draft = cache.appendingPathComponent(draftCacheFolder(for: raw))
         if FileManager.default.fileExists(atPath: draft.path) {
             dirs.append(draft)
         }
@@ -3308,7 +3328,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 return familyName(of: id) == family
             }
             if !othersKeepFamily {
-                let draftFolder = hubRoot.appendingPathComponent("models--incoai--\(family)-DFlash2", isDirectory: true)
+                let draftFolder = hubRoot.appendingPathComponent(draftCacheFolder(for: entry.id), isDirectory: true)
                 try? FileManager.default.removeItem(at: draftFolder)
             }
             // Rebuild the window so the model moves to "Zum Herunterladen

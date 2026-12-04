@@ -177,6 +177,7 @@ L'opération est en cours ; veuillez attendre qu'elle soit terminée.";
 "model.about.textonly" = "Text only";
 "model.about.largest" = "Largest model";
 "model.about.smallest" = "Smallest download";
+"model.about.newest" = "Newest, 1M-token context";
 
 // Deleting an installed model ("..." menu)
 "download.delete" = "Delete…";

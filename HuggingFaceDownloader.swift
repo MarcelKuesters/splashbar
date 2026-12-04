@@ -70,6 +70,12 @@ class HuggingFaceDownloader: NSObject, URLSessionDownloadDelegate {
         // never cap the whole transfer.
         config.timeoutIntervalForRequest = 1800
         config.timeoutIntervalForResource = 604800
+        // Downloads must never come from the URL cache: a connection cut
+        // mid-transfer can otherwise be cached as a "complete" truncated
+        // body, and every retry then fails its checksum in seconds — the
+        // cache answers instantly instead of refetching.
+        config.urlCache = nil
+        config.requestCachePolicy = .reloadIgnoringLocalCacheData
         return URLSession(configuration: config, delegate: self, delegateQueue: nil)
     }()
 
@@ -258,8 +264,18 @@ class HuggingFaceDownloader: NSObject, URLSessionDownloadDelegate {
                         throw NSError(domain: "ChecksumUnavailable", code: -1, userInfo: [NSLocalizedDescriptionKey: "Prüfsumme konnte nicht gelesen werden"])
                     }
                     guard actual.lowercased() == expectedSHA.lowercased() else {
+                        // Diagnostics: URLSession can silently "complete" a
+                        // transfer the line cut short, so a mismatch may
+                        // really be a truncation. Log received bytes, the
+                        // size the server declared, HTTP status and the
+                        // final host so the log tells the cases apart.
+                        let received = (try? fileManager.attributesOfItem(atPath: stagingURL.path))?[.size] as? Int64 ?? -1
+                        let http = (downloadTask.response as? HTTPURLResponse)?.statusCode ?? -1
+                        let declared = downloadTask.response?.expectedContentLength ?? -1
+                        let host = downloadTask.currentRequest?.url?.host ?? "?"
                         try? fileManager.removeItem(at: stagingURL)
-                        throw NSError(domain: "ChecksumMismatch", code: -1, userInfo: [NSLocalizedDescriptionKey: "Checksummen stimmen nicht überein"])
+                        throw NSError(domain: "ChecksumMismatch", code: -1, userInfo: [NSLocalizedDescriptionKey:
+                            "Checksummen stimmen nicht überein (empfangen \(received), angesagt \(declared), HTTP \(http), Host \(host))"])
                     }
                     let repoRoot = snapshotDir.deletingLastPathComponent().deletingLastPathComponent()
                     let blobsDir = repoRoot.appendingPathComponent("blobs", isDirectory: true)
@@ -429,11 +445,40 @@ func familyName(of modelID: String) -> String {
 
 /// Repo-name family -> the family the splash engine's model-check actually
 /// reports (install/families.py). The draft is fetched per REPORTED family.
+/// A value that already carries an owner is the draft repository itself —
+/// the engine resolves that repo for the family, offline included.
 let draftFamilyOverrides: [String: String] = [
     // Ternary-Bonsai-2-27B is a ternary quantization of the Qwen3.8-27B
     // architecture; no public draft exists for it under its own name.
     "Ternary-Bonsai-2-27B": "Qwen3.8-27B",
+    // Qwen4's DFlash2 draft is published by RadixArk, not under incoai.
+    "Qwen4-35B-A3B": "RadixArk/Qwen4-35B-A3B-Dflash2",
 ]
+
+/// The draft repository ID Splash resolves for a model ID's family: the
+/// override when it names a full repository, else incoai/<family>-DFlash2.
+func draftRepoID(for modelID: String) -> String {
+    let family = familyName(of: modelID)
+    if let override = draftFamilyOverrides[family] {
+        return override.contains("/") ? override : "incoai/\(override)-DFlash2"
+    }
+    return "incoai/\(family)-DFlash2"
+}
+
+/// The draft's folder name in the Hugging Face Hub cache for a model ID.
+func draftCacheFolder(for modelID: String) -> String {
+    "models--" + draftRepoID(for: modelID).replacingOccurrences(of: "/", with: "--")
+}
+
+/// The Hub cache names blobs after the content's sha256 — only LFS files
+/// carry one (64 hex chars). Plain git files are listed with their 40-hex
+/// git blob oid (a SHA-1 over the git object, not the content); verifying
+/// such a file against it would always fail, so they go straight into the
+/// snapshot unverified — exactly the layout huggingface_hub writes.
+func contentSHA256(of hash: String?) -> String? {
+    guard let hash, hash.count == 64, hash.allSatisfy(\.isHexDigit) else { return nil }
+    return hash
+}
 
 class HuggingFaceAPI {
     /// Lists every file of a repository (no filtering). `modelID` may carry
