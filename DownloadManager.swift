@@ -282,13 +282,13 @@ class DownloadManager {
                 }
 
                 // The family's DFlash2 draft lives in its own repository
-                // (incoai/<family>-DFlash2); Splash reads it from the Hub
+                // (incoai/<family>-DFlash2, or the full repo an override
+                // names — see draftRepoID); Splash reads it from the Hub
                 // cache. The engine's model-check names the family from the
                 // GGUF's configuration, not from the repo name — Bonsai
                 // (no public draft) belongs to the Qwen3.8-27B family, so
                 // its draft is the one to fetch.
-                let familyOverride = draftFamilyOverrides[familyName(of: entry.id)]
-                let draftRepo = "incoai/\(familyOverride ?? familyName(of: entry.id))-DFlash2"
+                let draftRepo = draftRepoID(for: entry.id)
                 HuggingFaceAPI.listRepoFiles(modelID: draftRepo) { [weak self] draftResult in
                     guard let self = self else { return }
                     DispatchQueue.main.async {

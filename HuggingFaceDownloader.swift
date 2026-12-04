@@ -429,11 +429,30 @@ func familyName(of modelID: String) -> String {
 
 /// Repo-name family -> the family the splash engine's model-check actually
 /// reports (install/families.py). The draft is fetched per REPORTED family.
+/// A value that already carries an owner is the draft repository itself —
+/// the engine resolves that repo for the family, offline included.
 let draftFamilyOverrides: [String: String] = [
     // Ternary-Bonsai-2-27B is a ternary quantization of the Qwen3.8-27B
     // architecture; no public draft exists for it under its own name.
     "Ternary-Bonsai-2-27B": "Qwen3.8-27B",
+    // Qwen4's DFlash2 draft is published by RadixArk, not under incoai.
+    "Qwen4-35B-A3B": "RadixArk/Qwen4-35B-A3B-Dflash2",
 ]
+
+/// The draft repository ID Splash resolves for a model ID's family: the
+/// override when it names a full repository, else incoai/<family>-DFlash2.
+func draftRepoID(for modelID: String) -> String {
+    let family = familyName(of: modelID)
+    if let override = draftFamilyOverrides[family] {
+        return override.contains("/") ? override : "incoai/\(override)-DFlash2"
+    }
+    return "incoai/\(family)-DFlash2"
+}
+
+/// The draft's folder name in the Hugging Face Hub cache for a model ID.
+func draftCacheFolder(for modelID: String) -> String {
+    "models--" + draftRepoID(for: modelID).replacingOccurrences(of: "/", with: "--")
+}
 
 class HuggingFaceAPI {
     /// Lists every file of a repository (no filtering). `modelID` may carry
