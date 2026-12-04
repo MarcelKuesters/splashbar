@@ -329,6 +329,26 @@ func localModels(in rootPath: String, source: String) -> [LocalModel] {
                         guard !variant.isEmpty else { continue }
                         add("\(components[0])/\(repoName):\(variant)")
                     }
+                    // Folder-split layouts (Qwen4's GGUF): the variant names
+                    // a SUBFOLDER of the snapshot holding the split parts,
+                    // which no root file names. Splash selects such a folder
+                    // by :VARIANT, so offer the ID the same way.
+                    let snapshotURL = snapshots.appendingPathComponent(snapshot, isDirectory: true)
+                    for sub in ((try? FileManager.default.contentsOfDirectory(atPath: snapshotURL.path)) ?? []) {
+                        let subURL = snapshotURL.appendingPathComponent(sub, isDirectory: true)
+                        var isDir: ObjCBool = false
+                        guard FileManager.default.fileExists(atPath: subURL.path, isDirectory: &isDir), isDir.boolValue else { continue }
+                        let servable = ((try? FileManager.default.contentsOfDirectory(atPath: subURL.path)) ?? [])
+                            .filter { $0.hasSuffix(".gguf") }
+                            .filter { name in
+                                // MTP heads and importance matrices are
+                                // companions beside a model, never targets.
+                                let s = name.lowercased()
+                                return !s.hasPrefix("mtp-") && !s.hasPrefix("imatrix")
+                            }
+                        guard !servable.isEmpty else { continue }
+                        add("\(components[0])/\(repoName):\(sub)")
+                    }
                 }
             }
         }
