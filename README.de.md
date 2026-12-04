@@ -54,10 +54,14 @@ mehr dümmer erledigt als nötig. :-)
   GPU/phys_footprint, nicht in der RSS
 - Starten / Stoppen (freit RAM + VRAM) / Neu starten, ohne das Terminal zu öffnen
 - Öffnet die Chat-Oberfläche unter `http://127.0.0.1:8080` sowie das Server-Protokoll
-- Lädt Modelle aus Hugging Face mit Live-Fortschritt, SHA-256-Prüfung und
-  Wiederaufnahme nach Neustarts — jeder Download holt das komplette Paket
-  (das GGUF, seinen Vision-Projector und den DFlash2-Draft der Familie) und
-  legt es im Standard-Hub-Cache ab, wo Splash es auch offline findet
+- Lädt Modelle aus Hugging Face mit Live-Fortschritt und SHA-256-Prüfung —
+  jeder Download holt das komplette Paket (das GGUF, seinen Vision-Projector
+  und den DFlash2-Draft der Familie — für Qwen4 liegt der bei RadixArk) und
+  legt es im Standard-Hub-Cache ab, wo Splash es auch offline findet.
+  Der Katalog führt Qwen4-35B-A3B (1M-Kontext) mit Ordner-Split-Paketen
+  inklusive — dafür leitet der Modell-Picker die `:VARIANT`-IDs auch aus
+  Snapshot-Unterordnern ab. Download-Sitzungen ignorieren den URL-Cache:
+  eine abgebrochene Übertragung vergiftet nicht mehr die Wiederholungen.
 - Wählt die Modell-ID für `splash serve --model`
 - Wählt die Kontextgröße für `splash serve --max-context` (Auto = das native Fenster des Modells)
 - Übergibt optional API-Schlüssel und erlaubten Host an den Server

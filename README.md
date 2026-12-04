@@ -50,10 +50,14 @@ that, with Qwen 3.8 27B, is no longer too dumb to handle my daily tasks. :-)
   GPU/phys_footprint, not in RSS
 - Start / Stop (frees RAM + VRAM) / Restart without opening Terminal
 - Opens the chat UI at `http://127.0.0.1:8080` and the server log
-- Downloads models from Hugging Face with live progress, SHA-256 verification
-  and resume across restarts — each download fetches the complete package
-  (the GGUF, its vision projector and the family's DFlash2 draft) and places
-  it in the standard Hub cache, where Splash finds it even offline
+- Downloads models from Hugging Face with live progress and SHA-256
+  verification — each download fetches the complete package (the GGUF, its
+  vision projector and the family's DFlash2 draft — for Qwen4 that lives at
+  RadixArk) and places it in the standard Hub cache, where Splash finds it
+  even offline. The catalog ships Qwen4-35B-A3B (1M-token context) with
+  folder-split packages; the model picker derives `:VARIANT` ids from
+  snapshot subfolders as well. Download sessions ignore the URL cache:
+  an interrupted transfer no longer poisons its retries.
 - Selects the model ID passed to `splash serve --model`
 - Chooses the context size passed to `splash serve --max-context` (auto = the model's native window)
 - Optionally passes an API key and an allowed host to the server
