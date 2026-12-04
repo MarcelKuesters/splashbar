@@ -70,6 +70,12 @@ class HuggingFaceDownloader: NSObject, URLSessionDownloadDelegate {
         // never cap the whole transfer.
         config.timeoutIntervalForRequest = 1800
         config.timeoutIntervalForResource = 604800
+        // Downloads must never come from the URL cache: a connection cut
+        // mid-transfer can otherwise be cached as a "complete" truncated
+        // body, and every retry then fails its checksum in seconds — the
+        // cache answers instantly instead of refetching.
+        config.urlCache = nil
+        config.requestCachePolicy = .reloadIgnoringLocalCacheData
         return URLSession(configuration: config, delegate: self, delegateQueue: nil)
     }()
 
