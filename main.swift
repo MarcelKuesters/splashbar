@@ -1094,9 +1094,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
         _ = add(menu, tr("menu.quit"), #selector(quit))
         item.menu = menu
-        // Launch-time auto-repair: a selection that no longer resolves (an
-        // app update replaced the bundled version, ~/.splashbar was removed)
-        // falls back to the bundled standard before the first status read.
+        // Launch-time auto-repair: a selection that no longer resolves falls
+        // back to the bundled standard, and a LaunchAgent still pointing at a
+        // gone executable is re-pointed — before the first status read.
         repairVersionSelectionIfBroken()
         refresh()
         refreshSplashVersion()
@@ -1617,39 +1617,54 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    /// Launch-time auto-repair: when the selected version no longer resolves
-    /// to an executable — an app update replaced the bundled version, or
-    /// `~/.splashbar/splash-versions` was removed — and the app bundles a
-    /// version, fall back to the bundled standard: persist the selection and
-    /// re-point the LaunchAgent definition. A running server is never
-    /// disturbed; the re-point applies at its next start. A loaded but idle
-    /// job is re-bootstrapped so the repair takes effect immediately; an
-    /// unloaded job picks the new definition up when the user presses Start.
+    /// Launch-time auto-repair, covering the two ways the version setup can
+    /// break:
+    /// 1. The selected version no longer resolves to an executable (an app
+    ///    update replaced the bundled version, `~/.splashbar` was removed) →
+    ///    fall back to the bundled standard version and persist it.
+    /// 2. The selection resolves, but the LaunchAgent still points at an
+    ///    executable that is gone (the downloaded version directory was
+    ///    deleted, an app update moved the bundle) → re-point the agent at
+    ///    the resolved executable.
+    /// A running server is never disturbed. A loaded but idle (or failed) job
+    /// is re-bootstrapped and — because RunAtLoad may be false — kickstarted
+    /// so the repair takes effect immediately; an unloaded job picks the new
+    /// definition up when the user presses Start.
     func repairVersionSelectionIfBroken() {
         let selected = settings.selectedVersion
         guard selected != SplashBarSettings.globalVersion else { return }
-        guard splashExecutablePath(forVersion: selected) == nil else { return }
-        guard let fallback = bundledSplashVersions().first,
-              let bundled = bundledSplashVersionDirectory(forVersion: fallback) else { return }
 
-        var updated = settings
-        updated.selectedVersion = fallback
-        updated.save()
-        settings = updated
+        var effectivePath = splashExecutablePath(forVersion: selected)
+        if effectivePath == nil,
+           let fallback = bundledSplashVersions().first,
+           let bundled = bundledSplashVersionDirectory(forVersion: fallback) {
+            effectivePath = bundled.appendingPathComponent("splash").path
+            var updated = settings
+            updated.selectedVersion = fallback
+            updated.save()
+            settings = updated
+        }
+        guard let effectivePath else { return }
 
-        let wrapperPath = bundled.appendingPathComponent("splash").path
         let plistURL = URL(fileURLWithPath: expandedPath(settings.agentPlistPath))
         guard FileManager.default.fileExists(atPath: plistURL.path) else { return }
-        _ = pointAgentAt(wrapperPath)
+        let currentFirst = (readAgentPlist(at: plistURL.path)?["ProgramArguments"] as? [String])?.first
+        if currentFirst != effectivePath {
+            _ = pointAgentAt(effectivePath)
+        }
 
-        // Apply now when safe: the job is loaded but idle. A running job
-        // keeps its cached launchd definition — applying the new one would
-        // need a bootout that kills the server, which this never does.
+        // Apply now when the job is loaded but not running: bootout + bootstrap
+        // reload the repaired definition, the kickstart covers RunAtLoad=false.
+        // A running job keeps its cached launchd definition — applying the new
+        // one would need a bootout that kills the server, which this never does.
         if isLoaded(), servicePID(target) == nil {
             _ = runCommand("/bin/launchctl", ["bootout", target])
             _ = runCommand("/bin/launchctl", [
                 "bootstrap", "gui/\(uid)", expandedPath(settings.agentPlistPath),
             ])
+            if servicePID(target) == nil {
+                _ = runCommand("/bin/launchctl", ["kickstart", target])
+            }
         }
     }
 
