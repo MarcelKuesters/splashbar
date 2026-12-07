@@ -61,16 +61,19 @@ LaunchAgenten — sie braucht nie ein „Speichern".
 ### Modelle herunterladen („Modelle herunterladen …" im Menü)
 
 Der Menüeintrag öffnet ein eigenes Download-Fenster — kein Teil der
-Einstellungen — mit dem Katalog der drei unterstützten GGUF-Modelle
-(Qwen3.6-35B-A3B, Qwen3.8-27B, Ternary-Bonsai-2-27B). Jede Zeile 
+Einstellungen — mit dem Katalog der unterstützten GGUF-Modelle
+(Qwen4-35B-A3B, Qwen3.6-35B-A3B, Qwen3.8-27B, Inkling-2-Mini,
+Ternary-Bonsai-2.5-27B, Ternary-Bonsai-2-27B — Spiegel der
+suggested-models.tsv von Splash 1.7.8). Jede Zeile 
 nennt Downloadgröße und RAM-Bedarf; pro Modell wählt der Katalog 
 die Variante, die zum Arbeitsspeicher des Macs passt.
 
 - Ein Download holt das **komplette Paket**: das GGUF der Variante, genau
   einen Vision-Projector (ein GGUF, dessen Name `mmproj` enthält, BF16
   bevorzugt) und den DFlash2-Draft der Familie, die die Engine für das
-  Modell meldet (Bonsai gehört zur Qwen3.8-27B-Familie und nutzt deren
-  Draft).
+  Modell meldet (Ternary-Bonsai-2-27B und -2.5-27B sind Ternary-Quantisierungen
+  von Qwen3.8-27B und nutzen deren Draft; Inkling-2-Mini hat einen eigenen
+  Draft bei incoai).
 - Die Dateien landen im Standard-Hugging-Face-Hub-Cache
   (`blobs/<sha256>` + Snapshot-Symlinks + `refs/main`), geprüft gegen die
   SHA-256, die der Hub meldet — `splash serve` findet alles auch offline

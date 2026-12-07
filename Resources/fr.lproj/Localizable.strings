@@ -178,6 +178,8 @@ L'opération est en cours ; veuillez attendre qu'elle soit terminée.";
 "model.about.largest" = "Largest model";
 "model.about.smallest" = "Smallest download";
 "model.about.newest" = "Newest, 1M-token context";
+"model.about.agentic" = "Agentic all-rounder";
+"model.about.agentsmallest" = "Agentic, smallest download";
 
 // Deleting an installed model ("..." menu)
 "download.delete" = "Delete…";
