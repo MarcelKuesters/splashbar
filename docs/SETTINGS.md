@@ -46,10 +46,12 @@ settings field) switches between the global Splash install on the user's PATH
 (Homebrew, …) and stable GitHub releases, which are downloaded to
 `~/.splashbar/splash-versions/<version>` and used by SplashBar only, without
 touching the PATH. Versions bundled with the app
-(`Contents/Resources/splash-versions/`) also appear in the selector and are
-seeded straight from the bundle — no download, works offline. The selection
-is stored with the settings but changes the LaunchAgent's executable path
-directly — it never needs a "Save".
+(`Contents/Resources/splash-versions/`) also appear in the selector (marked as
+the standard) and run straight from the bundle — no download, works offline.
+`~/.splashbar/splash-versions` is thus optional: it only holds additional
+versions you download yourself (newer releases or older ones for testing). The
+selection is stored with the settings but changes the LaunchAgent's executable
+path directly — it never needs a "Save".
 
 ## 4. Model & context — "what does the server load?"
 
@@ -213,6 +215,5 @@ Mac-independent level — the snapshots here live on the data volume.
   deleting a folder removes that version from the selector. A release archive
   is downloaded, SHA-256-verified, and extracted to a staging directory before
   it is moved into place, so a half-finished download never corrupts an
-  existing version. A bundled version is instead copied straight from the app
-  bundle into a staging directory (no download) and moved into place the same
-  way.
+  existing version. A bundled version is not copied: it is the standard
+  version and runs straight from `Contents/Resources/splash-versions/`.

@@ -47,8 +47,10 @@ Einstellungsfeld) zwischen der globalen Splash-Installation in deinem PATH
 `~/.splashbar/splash-versions/<version>` heruntergeladen und nur von
 SplashBar verwendet, ohne den PATH anzufassen. Versionen, die mit der App
 gebündelt sind (`Contents/Resources/splash-versions/`), erscheinen ebenfalls
-in der Auswahl und werden ohne Download direkt aus dem Bundle eingespiert —
-das funktioniert auch offline. Die Auswahl wird mit den Einstellungen
+in der Auswahl (als Standard markiert) und laufen direkt aus dem Bundle —
+ohne Download und offline. `~/.splashbar/splash-versions` ist damit optional:
+es hält nur zusätzliche Versionen, die du selbst lädst (neuere Releases oder
+ältere zum Testen). Die Auswahl wird mit den Einstellungen
 gespeichert, ändert aber direkt den ausführbaren Pfad des LaunchAgenten —
 sie braucht nie ein „Speichern".
 
@@ -235,6 +237,6 @@ leben auf dem Datenvolumen.
   Version aus der Auswahl. Ein Release-Archiv wird heruntergeladen,
   SHA-256-verifiziert und in einen Staging-Ordner entpackt, bevor es an
   seinen Platz gezogen wird — ein unvollendeter Download kann also eine
-  vorhandene Version nie beschädigen. Eine gebündelte Version wird statt
-  dessen direkt aus dem App-Bundle in einen Staging-Ordner kopiert (kein
-  Download) und auf demselben Weg eingesetzt.
+  vorhandene Version nie beschädigen. Eine gebündelte Version wird nicht
+  kopiert: sie ist die Standard-Version und läuft direkt aus
+  `Contents/Resources/splash-versions/`.

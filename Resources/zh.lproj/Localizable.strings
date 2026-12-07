@@ -92,9 +92,10 @@
 
 完整错误日志/堆栈跟踪：%2$@";
 "version.installed" = "（已安装）";
+"version.bundled" = "（标准）";
 "version.installing" = "正在安装 Splash %1$@。
 操作进行中，请等待完成。";
-"version.pick.detail" = "第一个选项是系统中安装的 Splash（例如通过 Homebrew）。其他选项是 GitHub 已发布的稳定版本；它们会下载到 ~/.splashbar/splash-versions，仅供 SplashBar 使用，不会改动你的 PATH。已安装： %1$@。正在运行的 Splash 服务器会在切换期间停止，之后再次启动。如果无法加载 GitHub 发布列表，将改为列出 ~/.splashbar/splash-versions 中本地已安装的版本；本地已安装的版本会标有（已安装）。
+"version.pick.detail" = "第一个选项是系统中安装的 Splash（例如通过 Homebrew）。其他选项是 GitHub 已发布的稳定版本；它们会下载到 ~/.splashbar/splash-versions，仅供 SplashBar 使用，不会改动你的 PATH。与 App 捆绑的标准版本直接来自 App 包，并标记为（标准）。已安装： %1$@。正在运行的 Splash 服务器会在切换期间停止，之后再次启动。如果无法加载 GitHub 发布列表，将改为列出 ~/.splashbar/splash-versions 中本地已安装的版本；本地已安装的版本会标有（已安装）。
 
 切换前请检查与你的模型的兼容性。";
 "version.pick.title" = "选择Splash版本";
@@ -117,8 +118,6 @@
 "version.error.extract" = "无法解压 Splash %1$@。
 %2$@";
 "version.error.wrapper" = "无法创建 Splash %1$@ 的 splash 可执行文件。";
-"version.error.seed" = "无法从应用包安装 Splash %1$@。
-%2$@";
 "version.error.notfound" = "未找到 Splash 安装。请选择一个已发布版本，或使用 Homebrew 安装 Splash。";
 "version.error.unloadfailed" = "切换前无法卸载正在运行的 Splash 服务：
 %1$@";

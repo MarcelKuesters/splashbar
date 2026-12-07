@@ -92,9 +92,10 @@
 
 Journal d'erreurs / trace complète : %2$@";
 "version.installed" = " (installée)";
+"version.bundled" = " (standard)";
 "version.installing" = "Installation de Splash %1$@.
 L'opération est en cours ; veuillez attendre qu'elle soit terminée.";
-"version.pick.detail" = "La première entrée est la Splash installée sur votre système (par exemple via Homebrew). Les autres entrées sont des versions stables des releases GitHub ; elles sont téléchargées dans ~/.splashbar/splash-versions et utilisées uniquement par SplashBar, sans modifier votre PATH. Installée : %1$@. Un serveur Splash en cours est arrêté pendant le changement puis relancé. Si la liste des releases GitHub ne peut pas être chargée, les versions installées localement dans ~/.splashbar/splash-versions sont listées à la place ; les versions installées localement sont marquées (installée).
+"version.pick.detail" = "La première entrée est la Splash installée sur votre système (par exemple via Homebrew). Les autres entrées sont des versions stables des releases GitHub ; elles sont téléchargées dans ~/.splashbar/splash-versions et utilisées uniquement par SplashBar, sans modifier votre PATH. La version standard incluse dans l'app s'exécute directement depuis le bundle de l'app et est marquée (standard). Installée : %1$@. Un serveur Splash en cours est arrêté pendant le changement puis relancé. Si la liste des releases GitHub ne peut pas être chargée, les versions installées localement dans ~/.splashbar/splash-versions sont listées à la place ; les versions installées localement sont marquées (installée).
 
 Vérifiez la compatibilité avec votre modèle avant de changer.";
 "version.pick.title" = "Choisir la version de Splash";
@@ -117,8 +118,6 @@ L'opération est en cours ; veuillez attendre qu'elle soit terminée.";
 "version.error.extract" = "Splash %1$@ n'a pas pu être extrait.
 %2$@";
 "version.error.wrapper" = "L'exécutable splash de Splash %1$@ n'a pas pu être créé.";
-"version.error.seed" = "Impossible d'installer Splash %1$@ depuis le bundle de l'app.
-%2$@";
 "version.error.notfound" = "Aucune installation de Splash n'a été trouvée sur ce système. Choisissez une version publiée ou installez Splash avec Homebrew.";
 "version.error.unloadfailed" = "Le service Splash en cours n'a pas pu être déchargé avant le changement :
 %1$@";

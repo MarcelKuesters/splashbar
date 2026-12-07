@@ -92,9 +92,10 @@
 
 Registro de errores completo / stack trace: %2$@";
 "version.installed" = " (instalada)";
+"version.bundled" = " (estándar)";
 "version.installing" = "Instalando Splash %1$@.
 La operación está en curso; espera hasta que termine.";
-"version.pick.detail" = "La primera entrada es la Splash instalada en tu sistema (por ejemplo, con Homebrew). Las demás son versiones estables de las releases de GitHub; se descargan en ~/.splashbar/splash-versions y solo las usa SplashBar, sin modificar tu PATH. Instalada: %1$@. Un servidor Splash en ejecución se detiene durante el cambio y se vuelve a iniciar después. Si no se puede cargar la lista de releases de GitHub, se enumeran en su lugar las versiones instaladas localmente en ~/.splashbar/splash-versions; las versiones instaladas localmente se marcan como (instalada).
+"version.pick.detail" = "La primera entrada es la Splash instalada en tu sistema (por ejemplo, con Homebrew). Las demás son versiones estables de las releases de GitHub; se descargan en ~/.splashbar/splash-versions y solo las usa SplashBar, sin modificar tu PATH. La versión estándar incluida con la app se ejecuta directamente desde el bundle de la app y se marca como (estándar). Instalada: %1$@. Un servidor Splash en ejecución se detiene durante el cambio y se vuelve a iniciar después. Si no se puede cargar la lista de releases de GitHub, se enumeran en su lugar las versiones instaladas localmente en ~/.splashbar/splash-versions; las versiones instaladas localmente se marcan como (instalada).
 
 Comprueba la compatibilidad con tu modelo antes de cambiar.";
 "version.pick.title" = "Elegir versión de Splash";
@@ -117,8 +118,6 @@ La operación está en curso; espera a que termine.";
 "version.error.extract" = "No se pudo extraer Splash %1$@.
 %2$@";
 "version.error.wrapper" = "No se pudo crear el ejecutable splash de Splash %1$@.";
-"version.error.seed" = "No se pudo instalar Splash %1$@ desde el bundle de la app.
-%2$@";
 "version.error.notfound" = "No se encontró ninguna instalación de Splash en este sistema. Elige una versión publicada o instala Splash con Homebrew.";
 "version.error.unloadfailed" = "No se pudo descargar el servicio Splash en ejecución antes del cambio:
 %1$@";
