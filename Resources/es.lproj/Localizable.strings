@@ -117,6 +117,8 @@ La operación está en curso; espera a que termine.";
 "version.error.extract" = "No se pudo extraer Splash %1$@.
 %2$@";
 "version.error.wrapper" = "No se pudo crear el ejecutable splash de Splash %1$@.";
+"version.error.seed" = "No se pudo instalar Splash %1$@ desde el bundle de la app.
+%2$@";
 "version.error.notfound" = "No se encontró ninguna instalación de Splash en este sistema. Elige una versión publicada o instala Splash con Homebrew.";
 "version.error.unloadfailed" = "No se pudo descargar el servicio Splash en ejecución antes del cambio:
 %1$@";

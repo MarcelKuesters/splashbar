@@ -117,6 +117,8 @@ Der Vorgang läuft; bitte warte, bis er abgeschlossen ist.";
 "version.error.extract" = "Splash %1$@ konnte nicht entpackt werden.
 %2$@";
 "version.error.wrapper" = "Die splash-Ausführbare Datei für Splash %1$@ konnte nicht erstellt werden.";
+"version.error.seed" = "Splash %1$@ konnte aus dem App-Bundle nicht installiert werden.
+%2$@";
 "version.error.notfound" = "Es wurde keine Splash-Installation gefunden. Wähle eine veröffentlichte Version oder installiere Splash mit Homebrew.";
 "version.error.unloadfailed" = "Der laufende Splash-Server konnte vor dem Wechsel nicht entladen werden:
 %1$@";

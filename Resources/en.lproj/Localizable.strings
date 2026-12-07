@@ -117,6 +117,8 @@ The operation is in progress; please wait until it is finished.";
 "version.error.extract" = "Splash %1$@ could not be extracted.
 %2$@";
 "version.error.wrapper" = "The splash executable for Splash %1$@ could not be created.";
+"version.error.seed" = "Could not install Splash %1$@ from the app bundle.
+%2$@";
 "version.error.notfound" = "No Splash installation was found on this system. Choose one of the released versions or install Splash with Homebrew.";
 "version.error.unloadfailed" = "The running Splash server could not be unloaded before the switch:
 %1$@";

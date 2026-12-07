@@ -117,6 +117,8 @@
 "version.error.extract" = "Splash %1$@ を展開できませんでした。
 %2$@";
 "version.error.wrapper" = "Splash %1$@ の splash 実行ファイルを作成できませんでした。";
+"version.error.seed" = "Splash %1$@ をアプリバンドルからインストールできませんでした。
+%2$@";
 "version.error.notfound" = "このシステムに Splash のインストールが見つかりません。リリースバージョンを選ぶか、Homebrew でインストールしてください。";
 "version.error.unloadfailed" = "切り替え前に実行中の Splash サービスをアンロードできませんでした：
 %1$@";

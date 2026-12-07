@@ -117,6 +117,8 @@
 "version.error.extract" = "Не удалось извлечь Splash %1$@.
 %2$@";
 "version.error.wrapper" = "Не удалось создать исполняемый файл splash для Splash %1$@.";
+"version.error.seed" = "Не удалось установить Splash %1$@ из бандла приложения.
+%2$@";
 "version.error.notfound" = "Установка Splash на этой системе не найдена. Выберите одну из опубликованных версий или установите Splash через Homebrew.";
 "version.error.unloadfailed" = "Запущенный сервис Splash не удалось разгрузить перед переключением:
 %1$@";

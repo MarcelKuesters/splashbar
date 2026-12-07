@@ -64,7 +64,8 @@ that, with Qwen 3.8 27B, is no longer too dumb to handle my daily tasks. :-)
 - Shows the Splash version in use and can switch between the globally installed
   Splash and published stable GitHub releases; release versions are downloaded
   to `~/.splashbar/splash-versions` and used by SplashBar only, without touching
-  your PATH
+  your PATH. Versions bundled with the app are seeded straight from the bundle
+  — no download; a fresh install works offline
 - Shows the model that is currently loaded (live, from the server's `/v1/models`)
 - Shows the SplashBar version at the top of the menu
 - Keeps a working state of Hermes, Splash and the models on disk — automatic
@@ -95,7 +96,9 @@ backup/restore.
 - [Splash](https://github.com/incoai/splash) installed and running as the
   launchd agent `local.llm.splash` with the chat page on port 8080 — or pick
   one of the stable GitHub releases in the version menu; SplashBar then
-  manages its own copy in `~/.splashbar/splash-versions`
+  manages its own copy in `~/.splashbar/splash-versions`. When the app ships a
+  bundled version, the menu offers it too and seeds it without any download —
+  no pre-install, no network needed
 - `footprint` tool from Apple's `dev-tools` package (for the memory readout;
   without it the app still works, just shows no number)
 

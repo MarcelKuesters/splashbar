@@ -20,6 +20,13 @@ swiftc -O -swift-version 5 -target arm64-apple-macos26.4 -o "$APP/Contents/MacOS
 rm -rf "$APP/Contents/Resources/"*.lproj
 cp -R "$SRC/Resources/"*.lproj "$APP/Contents/Resources/"
 cp "$SRC/Resources/AppIcon.icns" "$APP/Contents/Resources/"
+# Bundled Splash runtime (optional): a release build may ship
+# Resources/splash-versions/<version> so a fresh install seeds
+# ~/.splashbar without any download. Absent -> the app downloads as before.
+if [ -d "$SRC/Resources/splash-versions" ]; then
+  rm -rf "$APP/Contents/Resources/splash-versions"
+  ditto "$SRC/Resources/splash-versions" "$APP/Contents/Resources/splash-versions"
+fi
 cat > "$APP/Contents/Info.plist" <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

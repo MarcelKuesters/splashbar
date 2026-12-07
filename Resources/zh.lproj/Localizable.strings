@@ -117,6 +117,8 @@
 "version.error.extract" = "无法解压 Splash %1$@。
 %2$@";
 "version.error.wrapper" = "无法创建 Splash %1$@ 的 splash 可执行文件。";
+"version.error.seed" = "无法从应用包安装 Splash %1$@。
+%2$@";
 "version.error.notfound" = "未找到 Splash 安装。请选择一个已发布版本，或使用 Homebrew 安装 Splash。";
 "version.error.unloadfailed" = "切换前无法卸载正在运行的 Splash 服务：
 %1$@";

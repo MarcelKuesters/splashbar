@@ -546,6 +546,42 @@ func localVersionIsComplete(_ version: String) -> Bool {
     return versionMarkersPresent(in: directory)
 }
 
+/// The Splash versions bundled with the app itself, under
+/// `Contents/Resources/splash-versions/<version>`, newest first. A bundled
+/// version seeds `~/.splashbar` on first use — the offline fresh-install
+/// path — and is offered in the version selector even when the GitHub
+/// release list cannot be loaded.
+func bundledSplashVersions() -> [String] {
+    guard let resources = Bundle.main.resourceURL else { return [] }
+    let root = resources.appendingPathComponent("splash-versions", isDirectory: true)
+    guard let entries = try? FileManager.default.contentsOfDirectory(
+        at: root, includingPropertiesForKeys: [.isDirectoryKey]
+    ) else { return [] }
+    return entries
+        .map { $0.lastPathComponent }
+        .filter { $0.range(of: #"^\d+(?:\.\d+){1,3}$"#, options: .regularExpression) != nil }
+        .sorted { lhs, rhs in
+            guard let result = compareVersions(lhs, rhs), result != .orderedSame else { return lhs > rhs }
+            return result == .orderedDescending
+        }
+}
+
+/// The bundled copy of `version`, or nil when the app ships no complete
+/// copy of it. "Complete" means the same markers a downloaded release must
+/// carry, so a half-copied bundle directory can never be mistaken for one.
+func bundledSplashVersionDirectory(forVersion version: String) -> URL? {
+    guard version.range(of: #"^\d+(?:\.\d+){1,3}$"#, options: .regularExpression) != nil else { return nil }
+    guard let resources = Bundle.main.resourceURL else { return nil }
+    let directory = resources
+        .appendingPathComponent("splash-versions", isDirectory: true)
+        .appendingPathComponent(version, isDirectory: true)
+    var isDirectory: ObjCBool = false
+    guard FileManager.default.fileExists(atPath: directory.path, isDirectory: &isDirectory),
+          isDirectory.boolValue,
+          versionMarkersPresent(in: directory) else { return nil }
+    return directory
+}
+
 /// The versions SplashBar has downloaded into `~/.splashbar/splash-versions`,
 /// newest first. Staging leftovers and other non-version entries are ignored.
 func localSplashVersions() -> [String] {
@@ -587,6 +623,56 @@ func writeSplashVersionWrapper(in versionDirectory: URL) -> Bool {
     } catch {
         return false
     }
+}
+
+/// Seeds a bundled Splash version into a versions root (normally
+/// `~/.splashbar/splash-versions`) by copying it from the app bundle.
+/// The copy goes through a staging directory and is swapped into place
+/// with a rename, so the version directory never holds a half-seeded
+/// install. Within one APFS volume `copyItem` is a clone-file copy:
+/// fast, and without extra disk usage until the copy is written to.
+/// Returns a localized error message on failure, nil on success.
+func seedSplashVersion(from bundled: URL, version: String, into versionsRoot: URL) -> String? {
+    let fileManager = FileManager.default
+    let finalDirectory = versionsRoot.appendingPathComponent(version, isDirectory: true)
+    do {
+        try fileManager.createDirectory(at: versionsRoot, withIntermediateDirectories: true)
+    } catch {
+        return tr("version.error.seed", version, error.localizedDescription)
+    }
+
+    let staging = versionsRoot
+        .appendingPathComponent(".\(version)-staging-\(UUID().uuidString.prefix(8))", isDirectory: true)
+    do {
+        try fileManager.copyItem(at: bundled, to: staging)
+    } catch {
+        try? fileManager.removeItem(at: staging)
+        return tr("version.error.seed", version, error.localizedDescription)
+    }
+    guard versionMarkersPresent(in: staging) else {
+        try? fileManager.removeItem(at: staging)
+        return tr("version.error.seed", version, tr("version.error.unexpectedlayout"))
+    }
+    guard writeSplashVersionWrapper(in: staging) else {
+        try? fileManager.removeItem(at: staging)
+        return tr("version.error.wrapper", version)
+    }
+
+    if fileManager.fileExists(atPath: finalDirectory.path) {
+        do {
+            try fileManager.removeItem(at: finalDirectory)
+        } catch {
+            try? fileManager.removeItem(at: staging)
+            return tr("version.error.seed", version, error.localizedDescription)
+        }
+    }
+    do {
+        try fileManager.moveItem(at: staging, to: finalDirectory)
+    } catch {
+        try? fileManager.removeItem(at: staging)
+        return tr("version.error.seed", version, error.localizedDescription)
+    }
+    return nil
 }
 
 func formatBytes(_ bytes: Int) -> String {
@@ -1862,17 +1948,21 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         DispatchQueue.global(qos: .userInitiated).async {
             let releases = availableSplashReleases()
             let localVersions = localSplashVersions()
+            let bundledVersions = bundledSplashVersions()
             DispatchQueue.main.async {
-                // The GitHub release list and the locally installed versions
-                // are merged into one selector: releases that are also present
-                // locally are marked (installed), and locally installed
-                // versions missing from the release list are offered as well.
-                // When the release list cannot be loaded at all (no network,
-                // GitHub down), the locally installed versions are the only
-                // entries; without any of them there is nothing to select.
+                // The GitHub release list, the locally installed versions and
+                // the versions bundled with the app are merged into one
+                // selector: releases that are also present locally are marked
+                // (installed), and locally installed or bundled versions
+                // missing from the release list are offered as well. Bundled
+                // versions keep a fresh install selectable when the release
+                // list cannot be loaded at all (no network, GitHub down) —
+                // they seed ~/.splashbar without any download; without any
+                // entry there is nothing to select.
                 let releaseVersions = releases.map(\.version)
+                let offlineVersions = Array(Set(localVersions + bundledVersions))
                 let mergedVersions = (releaseVersions
-                    + localVersions.filter { !releaseVersions.contains($0) })
+                    + offlineVersions.filter { !releaseVersions.contains($0) })
                     .sorted { lhs, rhs in
                         guard let result = compareVersions(lhs, rhs), result != .orderedSame else { return lhs > rhs }
                         return result == .orderedDescending
@@ -2846,6 +2936,15 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// keeps versioned installs side by side. Shows a progress bar while the
     /// archive is downloaded. Returns a localized error message on failure.
     func ensureLocalVersion(_ version: String, releases: [SplashRelease]) -> String? {
+        // 0. A version bundled with the app is seeded straight from the
+        // bundle: no download, no release-list entry needed — the offline
+        // fresh-install path. Checked before the release guard so a version
+        // that vanished upstream still seeds. Anything else falls through
+        // to the download flow below.
+        if let bundled = bundledSplashVersionDirectory(forVersion: version) {
+            showVersionPhase(tr("version.installing", version), spinner: true)
+            return seedSplashVersion(from: bundled, version: version, into: splashVersionsDirectory())
+        }
         guard let release = releases.first(where: { $0.version == version }) else {
             return tr("version.error.releasegone")
         }
@@ -3509,12 +3608,16 @@ let app = NSApplication.shared
 //                                  restarts, health-checks (run from a shell
 //                                  OUTSIDE the gateway — the gateway stops
 //                                  mid-restore and comes back after)
+//   splashbar-cli --seed-test      functional check of the bundle-seed path:
+//                                  seeds the newest bundled Splash version
+//                                  into a temp dir, verifies it, cleans up
 if CommandLine.arguments.contains("--self-test") ||
    CommandLine.arguments.contains("--snapshot") ||
    CommandLine.arguments.contains("--status") ||
    CommandLine.arguments.contains("--restore") ||
    CommandLine.arguments.contains("--restore-dry") ||
-   CommandLine.arguments.contains("--export-state") {
+   CommandLine.arguments.contains("--export-state") ||
+   CommandLine.arguments.contains("--seed-test") {
     let manager = BackupManager.shared
     manager.configure(serverURL: SplashBarSettings.defaultServerURL)
     if CommandLine.arguments.contains("--self-test") {
@@ -3599,6 +3702,35 @@ if CommandLine.arguments.contains("--self-test") ||
         if let outcome {
             print(outcome.ok ? "EXPORT_OK \(dest.path)" : "EXPORT_FAILED \(outcome.detail)")
         }
+    } else if CommandLine.arguments.contains("--seed-test") {
+        // Functional check of the bundle-seed path: seed the newest bundled
+        // version into a temp dir, verify markers + wrapper, run the seeded
+        // interpreter. Touches nothing under ~/.splashbar.
+        guard let version = bundledSplashVersions().first,
+              let bundled = bundledSplashVersionDirectory(forVersion: version) else {
+            print("SEED_TEST_NO_BUNDLE")
+            exit(0)
+        }
+        let target = URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent("splashbar-seed-test-\(UUID().uuidString.prefix(8))", isDirectory: true)
+        let error = seedSplashVersion(from: bundled, version: version, into: target)
+        if let error {
+            print("SEED_TEST_FAILED \(error)")
+        } else {
+            let seeded = target.appendingPathComponent(version, isDirectory: true)
+            let markersOK = versionMarkersPresent(in: seeded)
+            let wrapperOK = FileManager.default.isExecutableFile(
+                atPath: seeded.appendingPathComponent("splash").path)
+            let python = runCommand(
+                seeded.appendingPathComponent("python/bin/python3").path, ["--version"])
+            let detail = python.output.trimmingCharacters(in: .whitespacesAndNewlines)
+            if markersOK, wrapperOK, python.status == 0 {
+                print("SEED_TEST_OK \(version) (\(detail))")
+            } else {
+                print("SEED_TEST_FAILED markers=\(markersOK) wrapper=\(wrapperOK) python=\(python.status):\(detail)")
+            }
+        }
+        try? FileManager.default.removeItem(at: target)
     } else {
         let health = manager.healthCheck()
         let anchor = manager.lastKnownGoodEntry?.name ?? "-"

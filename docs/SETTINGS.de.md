@@ -45,9 +45,12 @@ Zusätzlich wechselt der **Versionsauswahl** im Menü (ein Menüeintrag, kein
 Einstellungsfeld) zwischen der globalen Splash-Installation in deinem PATH
 (Homebrew, …) und stabilen GitHub-Releases — die werden nach
 `~/.splashbar/splash-versions/<version>` heruntergeladen und nur von
-SplashBar verwendet, ohne den PATH anzufassen. Die Auswahl wird mit den
-Einstellungen gespeichert, ändert aber direkt den ausführbaren Pfad des
-LaunchAgenten — sie braucht nie ein „Speichern".
+SplashBar verwendet, ohne den PATH anzufassen. Versionen, die mit der App
+gebündelt sind (`Contents/Resources/splash-versions/`), erscheinen ebenfalls
+in der Auswahl und werden ohne Download direkt aus dem Bundle eingespiert —
+das funktioniert auch offline. Die Auswahl wird mit den Einstellungen
+gespeichert, ändert aber direkt den ausführbaren Pfad des LaunchAgenten —
+sie braucht nie ein „Speichern".
 
 ## 4. Modell & Kontext — „Was lädt der Server?"
 
@@ -232,4 +235,6 @@ leben auf dem Datenvolumen.
   Version aus der Auswahl. Ein Release-Archiv wird heruntergeladen,
   SHA-256-verifiziert und in einen Staging-Ordner entpackt, bevor es an
   seinen Platz gezogen wird — ein unvollendeter Download kann also eine
-  vorhandene Version nie beschädigen.
+  vorhandene Version nie beschädigen. Eine gebündelte Version wird statt
+  dessen direkt aus dem App-Bundle in einen Staging-Ordner kopiert (kein
+  Download) und auf demselben Weg eingesetzt.
