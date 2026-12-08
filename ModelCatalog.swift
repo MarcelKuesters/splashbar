@@ -29,12 +29,13 @@ struct ModelCatalog {
     let allEntries: [Entry]
 
     init() {
-        // The three models this app supports end to end — GGUF only (our
+        // The models this app supports end to end — GGUF only (our
         // downloader fetches GGUF repos; MLX rows would download nothing).
-        // Beside the 36 GB variants, the smaller quant variants stay listed
-        // so the per-machine rule (suggestions) can offer Qwen on 24 GB
-        // Macs. Flash-Next (64-113 GB) and Ornith (128 GB) fit no consumer
-        // Mac; Flint is a text-only family without a GGUF package we tested.
+        // Mirrors the suggested-models.tsv of Splash 1.7.8. Beside the
+        // 36 GB variants, the smaller quant variants stay listed so the
+        // per-machine rule (suggestions) can offer Qwen on 24 GB Macs.
+        // Flash-Next (64-113 GB) and Ornith (128 GB) fit no consumer Mac;
+        // Flint is a text-only family without a GGUF package we tested.
         self.allEntries = [
             // Qwen4-35B-A3B — Newest, 1M-token context
             Entry(id: "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M", name: "Qwen4-35B-A3B",
@@ -56,6 +57,21 @@ struct ModelCatalog {
             Entry(id: "unsloth/Qwen3.8-27B-GGUF:UD-IQ3_XXS", name: "Qwen3.8-27B",
                   memoryGB: 24, downloadGB: 16,
                   aboutKey: "model.about.strongest", isMLX: false),
+
+            // Inkling-2-Mini — Agentic all-rounder; vision tower and its
+            // own incoai DFlash2 draft
+            Entry(id: "unsloth/Inkling-2-Mini-GGUF:UD-Q4_K_M", name: "Inkling-2-Mini",
+                  memoryGB: 36, downloadGB: 18,
+                  aboutKey: "model.about.agentic", isMLX: false),
+            Entry(id: "unsloth/Inkling-2-Mini-GGUF:UD-IQ3_XXS", name: "Inkling-2-Mini",
+                  memoryGB: 24, downloadGB: 13,
+                  aboutKey: "model.about.agentic", isMLX: false),
+
+            // Ternary-Bonsai-2.5-27B — Agentic, smallest download; ternary
+            // quantization of Qwen3.8-27B, uses that family's draft
+            Entry(id: "prism-ml/Ternary-Bonsai-2.5-27B-gguf:PQ2_0", name: "Ternary-Bonsai-2.5-27B",
+                  memoryGB: 24, downloadGB: 12,
+                  aboutKey: "model.about.agentsmallest", isMLX: false),
 
             // Ternary-Bonsai-2-27B — Smallest download
             Entry(id: "prism-ml/Ternary-Bonsai-2-27B-gguf:PQ2_0", name: "Ternary-Bonsai-2-27B",

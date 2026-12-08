@@ -20,6 +20,28 @@ swiftc -O -swift-version 5 -target arm64-apple-macos26.4 -o "$APP/Contents/MacOS
 rm -rf "$APP/Contents/Resources/"*.lproj
 cp -R "$SRC/Resources/"*.lproj "$APP/Contents/Resources/"
 cp "$SRC/Resources/AppIcon.icns" "$APP/Contents/Resources/"
+# Bundled Splash runtime (optional): a release build may ship
+# Resources/splash-versions/<version> as the app's standard version — it runs
+# straight from the bundle. Absent -> the app downloads as before.
+if [ -d "$SRC/Resources/splash-versions" ]; then
+  rm -rf "$APP/Contents/Resources/splash-versions"
+  ditto "$SRC/Resources/splash-versions" "$APP/Contents/Resources/splash-versions"
+  # The release archives ship no `splash` wrapper (the app generates one per
+  # download). The bundled standard runs straight from here, so its wrapper
+  # must exist before signing — generated at build time, never at runtime
+  # (writing into Contents would break the code-signature seal).
+  for dir in "$APP/Contents/Resources/splash-versions"/*/; do
+    if [ ! -x "${dir}splash" ]; then
+      cat > "${dir}splash" <<'WRAPPER'
+#!/bin/sh
+DIR="$(cd "$(dirname "$0")" && pwd)"
+export PYTHONDONTWRITEBYTECODE=1
+exec "$DIR/python/bin/python3" -u "$DIR/install/launcher.py" "$@"
+WRAPPER
+      chmod 755 "${dir}splash"
+    fi
+  done
+fi
 cat > "$APP/Contents/Info.plist" <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -29,7 +51,7 @@ cat > "$APP/Contents/Info.plist" <<'EOF'
  <key>CFBundleExecutable</key><string>SplashBar</string>
  <key>CFBundleIconFile</key><string>AppIcon</string>
  <key>CFBundlePackageType</key><string>APPL</string>
- <key>CFBundleShortVersionString</key><string>1.3.0</string>
+ <key>CFBundleShortVersionString</key><string>1.3.1</string>
  <key>CFBundleDevelopmentRegion</key><string>de</string>
  <key>CFBundleLocalizations</key><array>
   <string>de</string>

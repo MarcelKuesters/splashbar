@@ -45,8 +45,13 @@ In addition, the **version selector** in the menu (a menu entry, not a
 settings field) switches between the global Splash install on the user's PATH
 (Homebrew, …) and stable GitHub releases, which are downloaded to
 `~/.splashbar/splash-versions/<version>` and used by SplashBar only, without
-touching the PATH. The selection is stored with the settings but changes the
-LaunchAgent's executable path directly — it never needs a "Save".
+touching the PATH. Versions bundled with the app
+(`Contents/Resources/splash-versions/`) also appear in the selector (marked as
+the standard) and run straight from the bundle — no download, works offline.
+`~/.splashbar/splash-versions` is thus optional: it only holds additional
+versions you download yourself (newer releases or older ones for testing). The
+selection is stored with the settings but changes the LaunchAgent's executable
+path directly — it never needs a "Save".
 
 ## 4. Model & context — "what does the server load?"
 
@@ -60,15 +65,19 @@ LaunchAgent's executable path directly — it never needs a "Save".
 ### Downloading models ("Download models…" in the menu)
 
 The menu opens a dedicated download window — not part of the settings —
-with a catalog of the three supported GGUF models (Qwen3.6-35B-A3B,
-Qwen3.8-27B, Ternary-Bonsai-2-27B) and the smaller quant variants for
-24 GB Macs. Each row states its download size and RAM requirement, and the
-catalog picks, per model, the variant that fits the Mac's memory.
+with a catalog of the supported GGUF models (Qwen4-35B-A3B, Qwen3.6-35B-A3B,
+Qwen3.8-27B, Inkling-2-Mini, Ternary-Bonsai-2.5-27B, Ternary-Bonsai-2-27B —
+the mirror of Splash 1.7.8's suggested-models.tsv) and the smaller quant
+variants for 24 GB Macs. Each row states its download size and RAM
+requirement, and the catalog picks, per model, the variant that fits the
+Mac's memory.
 
 - A download fetches the **complete package**: the variant's GGUF, exactly
   one vision projector (a GGUF whose name holds `mmproj`, BF16 preferred)
   and the DFlash2 draft of the family the engine reports for the model
-  (Bonsai belongs to the Qwen3.8-27B family and uses its draft).
+  (Ternary-Bonsai-2-27B and -2.5-27B are ternary quantizations of
+  Qwen3.8-27B and use its draft; Inkling-2-Mini has its own draft at
+  incoai).
 - Files land in the standard Hugging Face hub cache
   (`blobs/<sha256>` + snapshot symlinks + `refs/main`), verified against
   the SHA-256 the Hub reports — so `splash serve` finds everything even
@@ -210,4 +219,5 @@ Mac-independent level — the snapshots here live on the data volume.
   deleting a folder removes that version from the selector. A release archive
   is downloaded, SHA-256-verified, and extracted to a staging directory before
   it is moved into place, so a half-finished download never corrupts an
-  existing version.
+  existing version. A bundled version is not copied: it is the standard
+  version and runs straight from `Contents/Resources/splash-versions/`.

@@ -92,9 +92,10 @@
 
 Vollständiges Fehlerprotokoll / Stacktrace: %2$@";
 "version.installed" = " (installiert)";
+"version.bundled" = " (Standard)";
 "version.installing" = "Splash %1$@ wird installiert.
 Der Vorgang läuft; bitte warte, bis er abgeschlossen ist.";
-"version.pick.detail" = "Der erste Eintrag ist die auf deinem System installierte Splash (z. B. über Homebrew). Die weiteren Einträge sind stabile Versionen aus den GitHub-Releases; sie werden nach ~/.splashbar/splash-versions heruntergeladen und nur von SplashBar verwendet, ohne deinen PATH zu verändern. Installiert: %1$@. Ein laufender Splash-Server wird während des Wechsels gestoppt und danach wieder gestartet. Kann die GitHub-Releaseliste nicht geladen werden, werden stattdessen die lokal installierten Versionen aus ~/.splashbar/splash-versions aufgelistet; lokal installierte Versionen sind mit (installiert) markiert.
+"version.pick.detail" = "Der erste Eintrag ist die auf deinem System installierte Splash (z. B. über Homebrew). Die weiteren Einträge sind stabile Versionen aus den GitHub-Releases; sie werden nach ~/.splashbar/splash-versions heruntergeladen und nur von SplashBar verwendet, ohne deinen PATH zu verändern. Die mit der App gebündelte Standard-Version läuft direkt aus dem App-Bundle und ist mit (Standard) markiert. Installiert: %1$@. Ein laufender Splash-Server wird während des Wechsels gestoppt und danach wieder gestartet. Kann die GitHub-Releaseliste nicht geladen werden, werden stattdessen die lokal installierten Versionen aus ~/.splashbar/splash-versions aufgelistet; lokal installierte Versionen sind mit (installiert) markiert.
 
 Prüfe vor dem Wechsel die Kompatibilität mit deinem Modell.";
 "version.pick.title" = "Splash-Version auswählen";
@@ -182,6 +183,8 @@ Der Vorgang läuft; bitte warte, bis er abgeschlossen ist.";
 "model.about.largest" = "Größtes Modell";
 "model.about.smallest" = "Kleinster Download";
 "model.about.newest" = "Neuestes Modell, 1M-Token-Kontext";
+"model.about.agentic" = "Agenticer Allrounder";
+"model.about.agentsmallest" = "Agentic, kleinster Download";
 
 // Deleting an installed model ("..." menu)
 "download.delete" = "Löschen …";

@@ -68,7 +68,11 @@ mehr dümmer erledigt als nötig. :-)
 - Zeigt die verwendete Splash-Version und kann zwischen dem global
   installierten Splash und veröffentlichten stabilen GitHub-Releases
   wechseln; Release-Versionen werden nach `~/.splashbar/splash-versions`
-  heruntergeladen und nur von SplashBar verwendet, ohne deinen PATH anzufassen
+  heruntergeladen und nur von SplashBar verwendet, ohne deinen PATH anzufassen.
+  Mit der App gebündelte Versionen laufen direkt aus dem App-Bundle — die
+  Standard-Version ist immer verfügbar, ohne Download und ohne Netzwerk;
+  zusätzliche Versionen (neuere Releases oder ältere zum Testen) lädst du bei
+  Bedarf nach, sie liegen dann in `~/.splashbar/splash-versions`
 - Zeigt das aktuell geladene Modell (live, aus dem `/v1/models` des Servers)
 - Zeigt die SplashBar-Version oben im Menü
 - Sichert den Modell-Cache nach `~/SplashBar-Backups` und stellt ihn aus
@@ -99,7 +103,9 @@ Speicherbezug, dem Versionswechsel und der Modell-Sicherung bevorzugst.
 - [Splash](https://github.com/incoai/splash) installiert und als launchd-Dienst
   `local.llm.splash` laufend, Chat-Seite auf Port 8080 — oder wähle eines der
   stabilen GitHub-Releases im Versionsmenü; SplashBar verwaltet dann eine
-  eigene Kopie in `~/.splashbar/splash-versions`
+  eigene Kopie in `~/.splashbar/splash-versions`. Ist eine Version mit der App
+  gebündelt, ist sie die Standard-Version und läuft direkt aus dem Bundle —
+  dann braucht es weder eine Vor-Installation noch einen Download noch Netzwerk
 - Das `footprint`-Werkzeug aus Apples `dev-tools`-Paket (für die
   Speicheranzeige; ohne es funktioniert die App, zeigt nur keine Zahl)
 

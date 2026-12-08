@@ -451,6 +451,8 @@ let draftFamilyOverrides: [String: String] = [
     // Ternary-Bonsai-2-27B is a ternary quantization of the Qwen3.8-27B
     // architecture; no public draft exists for it under its own name.
     "Ternary-Bonsai-2-27B": "Qwen3.8-27B",
+    // Ternary-Bonsai-2.5-27B: same story — its base_model is Qwen/Qwen3.8-27B.
+    "Ternary-Bonsai-2.5-27B": "Qwen3.8-27B",
     // Qwen4's DFlash2 draft is published by RadixArk, not under incoai.
     "Qwen4-35B-A3B": "RadixArk/Qwen4-35B-A3B-Dflash2",
 ]

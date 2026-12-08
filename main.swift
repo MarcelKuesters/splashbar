@@ -85,7 +85,11 @@ struct SplashBarSettings {
         apiKey = defaults.string(forKey: Key.apiKey) ?? Self.defaultAPIKey
         allowedHost = defaults.string(forKey: Key.allowedHost) ?? Self.defaultAllowedHost
         modelCacheDirectory = defaults.string(forKey: Key.modelCacheDirectory) ?? Self.defaultModelCacheDirectory
-        selectedVersion = defaults.string(forKey: Key.selectedVersion) ?? Self.globalVersion
+        // Fresh installs default to the bundled standard version when the
+        // app ships one — "always working" without any download — else the
+        // global PATH install as before.
+        selectedVersion = defaults.string(forKey: Key.selectedVersion)
+            ?? (bundledSplashVersions().first ?? Self.globalVersion)
         // First start (no stored value yet): follow what is actually on disk,
         // so the checkbox matches the current launch-at-login behavior.
         launchAtLogin = defaults.object(forKey: Key.launchAtLogin) as? Bool
@@ -516,13 +520,25 @@ func localSplashExecutablePath(forVersion version: String) -> String? {
     return FileManager.default.isExecutableFile(atPath: path) ? path : nil
 }
 
+/// The executable SplashBar launches for a self-managed version: the copy
+/// bundled with the app — the standard, always available without any
+/// download — else the user's downloaded copy under
+/// `~/.splashbar/splash-versions` (additional versions), else nil.
+func splashExecutablePath(forVersion version: String) -> String? {
+    if let bundled = bundledSplashVersionDirectory(forVersion: version) {
+        return bundled.appendingPathComponent("splash").path
+    }
+    return localSplashExecutablePath(forVersion: version)
+}
+
 /// The executable SplashBar launches for the current selection: the user's
-/// global install for `global`, otherwise the locally managed version.
+/// global install for `global`, otherwise the bundled standard or the
+/// locally downloaded version.
 func selectedSplashExecutablePath(selectedVersion: String) -> String? {
     if selectedVersion == SplashBarSettings.globalVersion {
         return globalSplashExecutablePath()
     }
-    return localSplashExecutablePath(forVersion: selectedVersion)
+    return splashExecutablePath(forVersion: selectedVersion)
 }
 
 /// Marker files every extracted release must contain.
@@ -544,6 +560,51 @@ func versionMarkersPresent(in directory: URL) -> Bool {
 func localVersionIsComplete(_ version: String) -> Bool {
     let directory = splashVersionsDirectory().appendingPathComponent(version, isDirectory: true)
     return versionMarkersPresent(in: directory)
+}
+
+/// The Splash versions bundled with the app itself, under
+/// `Contents/Resources/splash-versions/<version>`, newest first. The
+/// newest is the app's standard version: it runs straight from the bundle
+/// — always available, no download, no network — and is offered in the
+/// version selector even when the GitHub release list cannot be loaded.
+/// Only complete copies (markers + executable wrapper) are listed.
+func bundledSplashVersions() -> [String] {
+    guard let resources = Bundle.main.resourceURL else { return [] }
+    let root = resources.appendingPathComponent("splash-versions", isDirectory: true)
+    guard let entries = try? FileManager.default.contentsOfDirectory(
+        at: root, includingPropertiesForKeys: [.isDirectoryKey]
+    ) else { return [] }
+    return entries
+        .map { $0.lastPathComponent }
+        .filter { version in
+            version.range(of: #"^\d+(?:\.\d+){1,3}$"#, options: .regularExpression) != nil
+                && bundledSplashVersionDirectory(forVersion: version) != nil
+        }
+        .sorted { lhs, rhs in
+            guard let result = compareVersions(lhs, rhs), result != .orderedSame else { return lhs > rhs }
+            return result == .orderedDescending
+        }
+}
+
+/// The bundled copy of `version`, or nil when the app ships no complete
+/// copy of it. "Complete" means the markers a downloaded release must carry
+/// plus an executable `splash` wrapper — the standard version runs straight
+/// from here, so a half-copied or wrapper-less directory never resolves.
+/// (build.sh generates the wrapper for release builds; the release archives
+/// themselves ship none.)
+func bundledSplashVersionDirectory(forVersion version: String) -> URL? {
+    guard version.range(of: #"^\d+(?:\.\d+){1,3}$"#, options: .regularExpression) != nil else { return nil }
+    guard let resources = Bundle.main.resourceURL else { return nil }
+    let directory = resources
+        .appendingPathComponent("splash-versions", isDirectory: true)
+        .appendingPathComponent(version, isDirectory: true)
+    var isDirectory: ObjCBool = false
+    guard FileManager.default.fileExists(atPath: directory.path, isDirectory: &isDirectory),
+          isDirectory.boolValue,
+          versionMarkersPresent(in: directory),
+          FileManager.default.isExecutableFile(
+            atPath: directory.appendingPathComponent("splash").path) else { return nil }
+    return directory
 }
 
 /// The versions SplashBar has downloaded into `~/.splashbar/splash-versions`,
@@ -590,7 +651,7 @@ func writeSplashVersionWrapper(in versionDirectory: URL) -> Bool {
 }
 
 func formatBytes(_ bytes: Int) -> String {
-    let gb = Double(bytes) / 1_073_741_824
+    let gb = Double(bytes) / 1_073_741_828
     if gb >= 1 { return String(format: "%.1f GB", gb) }
     let mb = Double(bytes) / 1_048_576
     if mb >= 1 { return String(format: "%.0f MB", mb) }
@@ -1033,6 +1094,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
         _ = add(menu, tr("menu.quit"), #selector(quit))
         item.menu = menu
+        // Launch-time auto-repair: a selection that no longer resolves falls
+        // back to the bundled standard, and a LaunchAgent still pointing at a
+        // gone executable is re-pointed — before the first status read.
+        repairVersionSelectionIfBroken()
         refresh()
         refreshSplashVersion()
         timer = Timer.scheduledTimer(withTimeInterval: settings.refreshInterval, repeats: true) { [weak self] _ in
@@ -1552,6 +1617,57 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
+    /// Launch-time auto-repair, covering the two ways the version setup can
+    /// break:
+    /// 1. The selected version no longer resolves to an executable (an app
+    ///    update replaced the bundled version, `~/.splashbar` was removed) →
+    ///    fall back to the bundled standard version and persist it.
+    /// 2. The selection resolves, but the LaunchAgent still points at an
+    ///    executable that is gone (the downloaded version directory was
+    ///    deleted, an app update moved the bundle) → re-point the agent at
+    ///    the resolved executable.
+    /// A running server is never disturbed. A loaded but idle (or failed) job
+    /// is re-bootstrapped and — because RunAtLoad may be false — kickstarted
+    /// so the repair takes effect immediately; an unloaded job picks the new
+    /// definition up when the user presses Start.
+    func repairVersionSelectionIfBroken() {
+        let selected = settings.selectedVersion
+        guard selected != SplashBarSettings.globalVersion else { return }
+
+        var effectivePath = splashExecutablePath(forVersion: selected)
+        if effectivePath == nil,
+           let fallback = bundledSplashVersions().first,
+           let bundled = bundledSplashVersionDirectory(forVersion: fallback) {
+            effectivePath = bundled.appendingPathComponent("splash").path
+            var updated = settings
+            updated.selectedVersion = fallback
+            updated.save()
+            settings = updated
+        }
+        guard let effectivePath else { return }
+
+        let plistURL = URL(fileURLWithPath: expandedPath(settings.agentPlistPath))
+        guard FileManager.default.fileExists(atPath: plistURL.path) else { return }
+        let currentFirst = (readAgentPlist(at: plistURL.path)?["ProgramArguments"] as? [String])?.first
+        if currentFirst != effectivePath {
+            _ = pointAgentAt(effectivePath)
+        }
+
+        // Apply now when the job is loaded but not running: bootout + bootstrap
+        // reload the repaired definition, the kickstart covers RunAtLoad=false.
+        // A running job keeps its cached launchd definition — applying the new
+        // one would need a bootout that kills the server, which this never does.
+        if isLoaded(), servicePID(target) == nil {
+            _ = runCommand("/bin/launchctl", ["bootout", target])
+            _ = runCommand("/bin/launchctl", [
+                "bootstrap", "gui/\(uid)", expandedPath(settings.agentPlistPath),
+            ])
+            if servicePID(target) == nil {
+                _ = runCommand("/bin/launchctl", ["kickstart", target])
+            }
+        }
+    }
+
     func validatedModelID(_ text: String) -> Bool {
         text.range(of: #"^[A-Za-z0-9][A-Za-z0-9._/-]*(?::[A-Za-z0-9._-]+)?$"#, options: .regularExpression) != nil
             && !text.split(separator: "/").contains("..")
@@ -1862,17 +1978,21 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         DispatchQueue.global(qos: .userInitiated).async {
             let releases = availableSplashReleases()
             let localVersions = localSplashVersions()
+            let bundledVersions = bundledSplashVersions()
             DispatchQueue.main.async {
-                // The GitHub release list and the locally installed versions
-                // are merged into one selector: releases that are also present
-                // locally are marked (installed), and locally installed
-                // versions missing from the release list are offered as well.
-                // When the release list cannot be loaded at all (no network,
-                // GitHub down), the locally installed versions are the only
-                // entries; without any of them there is nothing to select.
+                // The GitHub release list, the locally installed versions and
+                // the versions bundled with the app are merged into one
+                // selector: releases that are also present locally are marked
+                // (installed), and locally installed or bundled versions
+                // missing from the release list are offered as well. Bundled
+                // versions keep a fresh install selectable when the release
+                // list cannot be loaded at all (no network, GitHub down) —
+                // they seed ~/.splashbar without any download; without any
+                // entry there is nothing to select.
                 let releaseVersions = releases.map(\.version)
+                let offlineVersions = Array(Set(localVersions + bundledVersions))
                 let mergedVersions = (releaseVersions
-                    + localVersions.filter { !releaseVersions.contains($0) })
+                    + offlineVersions.filter { !releaseVersions.contains($0) })
                     .sorted { lhs, rhs in
                         guard let result = compareVersions(lhs, rhs), result != .orderedSame else { return lhs > rhs }
                         return result == .orderedDescending
@@ -1889,7 +2009,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 globalItem.representedObject = SplashBarSettings.globalVersion
                 selector.menu?.addItem(globalItem)
                 for version in mergedVersions {
-                    let suffix = localVersions.contains(version) ? tr("version.installed") : ""
+                    // The bundled standard carries its own marker; an
+                    // additionally downloaded copy of the same version does
+                    // not change what the selector launches.
+                    let suffix = bundledVersions.contains(version)
+                        ? tr("version.bundled")
+                        : (localVersions.contains(version) ? tr("version.installed") : "")
                     let item = NSMenuItem(title: version + suffix, action: nil, keyEquivalent: "")
                     item.representedObject = version
                     selector.menu?.addItem(item)
@@ -1971,19 +2096,28 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             var restartText: String?
             var agentChanged = false
 
-            // 1. Release versions are used from ~/.splashbar/splash-versions;
-            // download the missing pieces first. The wrapper is a generated
-            // file, so it is (re)created in any case.
+            // 1. The bundled standard version runs straight from the app
+            // bundle — nothing to install, its wrapper ships with the bundle
+            // (generated at build time; never write into Contents at
+            // runtime). Every other version is used from
+            // ~/.splashbar/splash-versions; download the missing pieces
+            // first. Its wrapper is a generated file, so it is (re)created
+            // in any case.
             if !isGlobal, errorText == nil {
-                let versionDirectory = splashVersionsDirectory()
-                    .appendingPathComponent(version, isDirectory: true)
-                if !localVersionIsComplete(version) {
-                    if let error = self.ensureLocalVersion(version, releases: releases) {
-                        errorText = error
+                if let bundled = bundledSplashVersionDirectory(forVersion: version) {
+                    versionChangeDiagnostics.record(
+                        "Version \(version) is bundled — launching from \(bundled.path) without an install step.")
+                } else {
+                    let versionDirectory = splashVersionsDirectory()
+                        .appendingPathComponent(version, isDirectory: true)
+                    if !localVersionIsComplete(version) {
+                        if let error = self.ensureLocalVersion(version, releases: releases) {
+                            errorText = error
+                        }
                     }
-                }
-                if errorText == nil {
-                    _ = writeSplashVersionWrapper(in: versionDirectory)
+                    if errorText == nil {
+                        _ = writeSplashVersionWrapper(in: versionDirectory)
+                    }
                 }
             }
 
@@ -2846,6 +2980,11 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// keeps versioned installs side by side. Shows a progress bar while the
     /// archive is downloaded. Returns a localized error message on failure.
     func ensureLocalVersion(_ version: String, releases: [SplashRelease]) -> String? {
+        // 0. A bundled version is the standard runtime — it runs from the
+        // app bundle and never needs an install or a download. The switch
+        // flow handles the bundle case; this guard keeps a stray call from
+        // fetching a duplicate.
+        if bundledSplashVersionDirectory(forVersion: version) != nil { return nil }
         guard let release = releases.first(where: { $0.version == version }) else {
             return tr("version.error.releasegone")
         }
@@ -3509,12 +3648,17 @@ let app = NSApplication.shared
 //                                  restarts, health-checks (run from a shell
 //                                  OUTSIDE the gateway — the gateway stops
 //                                  mid-restore and comes back after)
+//   splashbar-cli --bundle-test    functional check of the bundled standard:
+//                                  resolves the executable the way the app
+//                                  does, verifies wrapper + markers and runs
+//                                  the bundle's interpreter
 if CommandLine.arguments.contains("--self-test") ||
    CommandLine.arguments.contains("--snapshot") ||
    CommandLine.arguments.contains("--status") ||
    CommandLine.arguments.contains("--restore") ||
    CommandLine.arguments.contains("--restore-dry") ||
-   CommandLine.arguments.contains("--export-state") {
+   CommandLine.arguments.contains("--export-state") ||
+   CommandLine.arguments.contains("--bundle-test") {
     let manager = BackupManager.shared
     manager.configure(serverURL: SplashBarSettings.defaultServerURL)
     if CommandLine.arguments.contains("--self-test") {
@@ -3598,6 +3742,26 @@ if CommandLine.arguments.contains("--self-test") ||
         }
         if let outcome {
             print(outcome.ok ? "EXPORT_OK \(dest.path)" : "EXPORT_FAILED \(outcome.detail)")
+        }
+    } else if CommandLine.arguments.contains("--bundle-test") {
+        // Functional check of the bundled standard version: resolve the
+        // executable exactly the way the app does, verify markers + wrapper,
+        // run the bundle's interpreter. Touches nothing under ~/.splashbar.
+        guard let version = bundledSplashVersions().first,
+              let resolved = splashExecutablePath(forVersion: version) else {
+            print("BUNDLE_TEST_NO_BUNDLE")
+            exit(0)
+        }
+        let dir = URL(fileURLWithPath: resolved).deletingLastPathComponent()
+        let markersOK = versionMarkersPresent(in: dir)
+        let wrapperOK = FileManager.default.isExecutableFile(atPath: resolved)
+        let python = runCommand(
+            dir.appendingPathComponent("python/bin/python3").path, ["--version"])
+        let detail = python.output.trimmingCharacters(in: .whitespacesAndNewlines)
+        if markersOK, wrapperOK, python.status == 0 {
+            print("BUNDLE_TEST_OK \(version) resolved=\(resolved) (\(detail))")
+        } else {
+            print("BUNDLE_TEST_FAILED markers=\(markersOK) wrapper=\(wrapperOK) python=\(python.status):\(detail)")
         }
     } else {
         let health = manager.healthCheck()
