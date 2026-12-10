@@ -217,12 +217,16 @@ Modellen auf der Platte — per APFS-Snapshot (Copy-on-Write: schnell,
 kostet keinen zusätzlichen Speicherplatz) und per TAR-Archiv für den
 toten-Fall.
 
-**Automatische Snapshots:** Alle ~Stunde legt SplashBar einen lokalen
+**Automatische Snapshots (opt-in):** Standardmäßig ist die automatische
+Sicherung **aus**. Über den Menüpunkt **Autosnapshots** (Häkchen = an)
+schaltest du sie ein; die App legt dann alle ~Stunde einen lokalen
 Snapshot des Datenvolumens an, zusätzlich täglich einen Anker. Gespeichert
 werden die letzten 24 stündlichen und 7 täglichen Snapshots. Beim ersten
-Start führt die App einen Selbsttest durch (Snapshot anlegen, mounten,
-prüfen, löschen); schlägt er fehl — z. B. in einer VM ohne echtes APFS —
-erhältst du einen Hinweis und kannst die Details im **Backup-Log** sehen.
+Einschalten führt die App einen Selbsttest durch (Snapshot anlegen,
+mounten, prüfen, löschen); schlägt er fehl — z. B. in einer VM ohne
+echtes APFS — erhältst du einen Hinweis und kannst die Details im
+**Backup-Log** sehen. Ausgeschaltet stoppt sie nur zukünftige Snapshots —
+bestehende bleiben wiederherstellbar.
 
 **Was geschützt ist:** `~/.hermes`, `~/.splashbar`,
 `~/Library/Application Support/splash` und der Modell-Cache
@@ -231,6 +235,9 @@ Hermes und Splash inklusive der heruntergeladenen Modelle.
 
 **Menü:**
 
+- **Autosnapshots** — schaltet die automatische Snapshot-Sicherung ein
+  oder aus (Häkchen = an; zeigt das Alter des letzten Auto-Snapshots).
+  Standardmäßig aus.
 - **Zuletzt bekannt gut** — stellt den letzten Snapshot wieder her, bei
   dem die Health-Checks (Gateway + Splash-Server) bestanden haben. Ein
   Klick, bestätigt, fertig: Der Restore läuft zweiphasig — Phase 1 kopiert

@@ -211,10 +211,14 @@ SplashBar keeps a working state of Hermes, Splash and the models on disk —
 via APFS snapshots (copy-on-write: fast, no extra disk space) and via a TAR
 archive for the worst case.
 
-**Automatic snapshots:** roughly hourly, plus a daily anchor. The last 24
-hourly and 7 daily snapshots are kept. On first launch the app runs a
-self-test (create, mount, check, delete a snapshot); if it fails — e.g. on
-a VM without real APFS — you get a hint and can inspect the **Backup log**.
+**Automatic snapshots (opt-in):** off by default. The **Automatic
+snapshots** menu item (checkmark = on) turns the automatic backup on; the
+app then creates a local snapshot of the data volume roughly hourly, plus
+a daily anchor. The last 24 hourly and 7 daily snapshots are kept. On the
+first activation the app runs a self-test (create, mount, check, delete a
+snapshot); if it fails — e.g. on a VM without real APFS — you get a hint
+and can inspect the **Backup log**. Turning it off stops future snapshots
+only — existing ones stay restorable.
 
 **What is protected:** `~/.hermes`, `~/.splashbar`,
 `~/Library/Application Support/splash` and the model cache
@@ -223,6 +227,9 @@ including the downloaded models.
 
 **Menu:**
 
+- **Automatic snapshots** — turns the automatic snapshot backup on or off
+  (checkmark = on; shows the age of the last automatic snapshot). Off by
+  default.
 - **Last known good** — restores the last snapshot that passed the health
   checks (gateway + Splash server). One click, confirmed, done: the
   restore runs in two phases — phase 1 copies from the mounted snapshot

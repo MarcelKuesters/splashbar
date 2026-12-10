@@ -166,8 +166,12 @@ snapshots of the data volume via `tmutil`/`diskutil`/`mount_apfs`
 (copy-on-write: fast, no extra disk space), plus a TAR export for the
 worst case.
 
+- **Opt-in:** automatic snapshots are off by default; the **Automatic
+  snapshots** menu item (checkmark = on) turns them on and off. Switching
+  off only stops future snapshots — existing ones and the anchor stay
+  restorable.
 - **Rhythm:** roughly hourly, plus a daily anchor. The last 24 hourly and
-  7 daily snapshots are kept. On first launch the app runs a self-test
+  7 daily snapshots are kept. The first activation runs a self-test
   (create, mount, check, delete); Time Machine itself is irrelevant.
 - **Protected paths:** `~/.hermes`, `~/.splashbar`,
   `~/Library/Application Support/splash` and the model cache.
@@ -186,8 +190,8 @@ worst case.
   SplashBar. After every app update macOS must re-confirm the grant; the
   error dialog explains the steps (System Settings → Privacy & Security →
   Full Disk Access → SplashBar off/on → restart the app).
-- **Self-test:** on first launch (create/mount/check/delete a snapshot)
-  and via CLI. Only available on real APFS.
+- **Self-test:** on the first activation of the toggle (create/mount/
+  check/delete a snapshot) and via CLI. Only available on real APFS.
 - **Export state …:** TAR export of all paths into `~/SplashBar-Backups/`
   (model cache optional) — the level for disk failure and transport that
   snapshots do not cover.

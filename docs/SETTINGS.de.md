@@ -180,6 +180,10 @@ Python-Venv, LLM-Schleifen, korrupte Konfig): SplashBar legt per
 Copy-on-Write, also ohne zusätzlichen Speicherplatzbedarf und in
 Sekunden.
 
+- **Opt-in:** Automatische Snapshots sind standardmäßig **aus**; der
+  Menüpunkt **Autosnapshots** (Häkchen = an) schaltet sie ein und aus.
+  Ausgeschaltet stoppt das nur zukünftige Snapshots — bestehende Snapshots
+  und der Anker bleiben wiederherstellbar.
 - **Rhythmus:** ~stündlich (24 gehalten) plus ein täglicher Anker nach
   03:00 (7 gehalten). Die App startet dafür nichts Externes — der Timer
   läuft im Menü-Refresh, Time Machine ist irrelevant.
@@ -201,8 +205,9 @@ Sekunden.
   muss macOS die Berechtigung neu bestätigen; der Fehler-Dialog erklärt
   die Schritte (Systemeinstellungen → Datenschutz & Sicherheit →
   Festplattenvollzugriff → SplashBar aus/an → App neu starten).
-- **Selbsttest:** Beim ersten Start (Snapshot anlegen/mounten/prüfen/
-  löschen) und per CLI. Nur auf echtem APFS verfügbar.
+- **Selbsttest:** Bei der ersten Aktivierung des Schalters (Snapshot
+  anlegen/mounten/prüfen/löschen) und per CLI. Nur auf echtem APFS
+  verfügbar.
 - **Zustand sichern …:** TAR-Export aller Pfade nach
   `~/SplashBar-Backups/` (Modell-Cache optional) — die Ebene für
   Plattenfehler und Transport, die Snapshots nicht abdecken.

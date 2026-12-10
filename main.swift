@@ -1014,28 +1014,15 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         }
 
-        // Hermes backup: configure the snapshot manager. First launch runs
-        // the self-test on a background thread; a failure shows an alert and
-        // keeps retrying on every menu refresh.
+        // Hermes backup: configure the snapshot manager. The periodic
+        // automatic snapshots are opt-in: nothing runs until the user turns
+        // on the "Autosnapshots" menu item (default off, see
+        // BackupManager.setAutoSnapshots). The self-test runs at that
+        // moment, not at launch.
         BackupManager.shared.configure(
             splashPlistPath: ("~/Library/LaunchAgents/local.llm.splash.plist" as NSString)
                 .expandingTildeInPath,
             serverURL: settings.serverURL)
-        if !BackupManager.shared.isConfigured {
-            DispatchQueue.global(qos: .utility).async { [weak self] in
-                BackupManager.shared.enable()
-                let passed = BackupManager.shared.selfTestResult
-                DispatchQueue.main.async {
-                    self?.backupKnownGoodItem?.title = BackupManager.shared.knownGoodMenuTitle()
-                    if passed == false {
-                        let alert = NSAlert()
-                        alert.messageText = tr("setup.backup.title")
-                        alert.informativeText = tr("setup.backup.fail")
-                        self?.runClosableAlert(alert)
-                    }
-                }
-            }
-        }
 
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let image = NSImage(systemSymbolName: "brain", accessibilityDescription: "Splash") {
@@ -1071,6 +1058,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         logMenu.addItem(clearLogItem)
         logItem.submenu = logMenu
         menu.addItem(logItem)
+        autosnapItem = add(menu, tr("menu.backup.autosnap"), #selector(toggleAutoSnapshots))
         backupKnownGoodItem = add(menu, tr("menu.backup.knowngood"), #selector(restoreKnownGood))
         _ = add(menu, tr("menu.backup.snapshot"), #selector(snapshotList))
         _ = add(menu, tr("menu.backup.now"), #selector(backupNow))
@@ -1121,10 +1109,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Periodic backup work (24 hourly + 7 daily snapshots). Cheap no-op
         // when nothing is due; does its real work on the backup queue.
         BackupManager.shared.tick()
-        // Keep the "last known good" menu label current.
-        if let item = backupKnownGoodItem {
-            item.title = BackupManager.shared.knownGoodMenuTitle()
-        }
+        // Keep the backup menu labels current: the "Autosnapshots" toggle
+        // (checkmark + age of the last automatic snapshot) and the
+        // "last known good" anchor age.
+        updateBackupMenuItems()
         // Reconcile the on-disk state with the stored launch-at-login
         // preference: build.sh or another tool may have created or changed
         // the files although the user turned the feature off.
@@ -2456,6 +2444,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var backupCloseButton: NSButton?
     private var backupProgressPoller: Timer?
     private var backupKnownGoodItem: NSMenuItem?
+    private var autosnapItem: NSMenuItem?
 
     func modelBackupsDirectory() -> URL {
         let directory = FileManager.default.homeDirectoryForCurrentUser
@@ -2683,6 +2672,49 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
             self.backupCancelButton?.isHidden = true
             self.backupCloseButton?.isHidden = false
+        }
+    }
+
+    /// Refreshes the backup menu items: the "Autosnapshots" toggle
+    /// (checkmark = on, plus the age of the last automatic snapshot) and
+    /// the "last known good" anchor age. Runs on the main thread from
+    /// refresh(); reads a copy of the manager state, so a concurrent
+    /// backup-queue write can only make a label one tick stale.
+    private func updateBackupMenuItems() {
+        let manager = BackupManager.shared
+        autosnapItem?.state = manager.autoSnapshotsEnabled ? .on : .off
+        autosnapItem?.title = manager.autosnapMenuTitle()
+        backupKnownGoodItem?.title = manager.knownGoodMenuTitle()
+    }
+
+    /// Toggles the periodic automatic snapshots on/off (menu "Autosnapshots",
+    /// checkmark = on; default off — the feature is opt-in). Turning it off
+    /// only stops future snapshots; existing ones and the anchor stay
+    /// restorable. The first activation runs the self-test in the background
+    /// (the menu item stays disabled while it works) and alerts on failure,
+    /// mirroring the former first-launch behaviour; the feature stays on
+    /// either way.
+    @objc func toggleAutoSnapshots() {
+        let manager = BackupManager.shared
+        let turningOn = !manager.autoSnapshotsEnabled
+        if turningOn, !manager.isConfigured {
+            autosnapItem?.isEnabled = false
+            DispatchQueue.global(qos: .utility).async { [weak self] in
+                let passed = manager.setAutoSnapshots(true)
+                DispatchQueue.main.async {
+                    self?.autosnapItem?.isEnabled = true
+                    self?.updateBackupMenuItems()
+                    if passed == false {
+                        let alert = NSAlert()
+                        alert.messageText = tr("setup.backup.title")
+                        alert.informativeText = tr("setup.backup.fail")
+                        self?.runClosableAlert(alert)
+                    }
+                }
+            }
+        } else {
+            manager.setAutoSnapshots(turningOn)
+            updateBackupMenuItems()
         }
     }
 
