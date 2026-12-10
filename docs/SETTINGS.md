@@ -67,7 +67,7 @@ path directly — it never needs a "Save".
 The menu opens a dedicated download window — not part of the settings —
 with a catalog of the supported GGUF models (Qwen4-35B-A3B, Qwen3.6-35B-A3B,
 Qwen3.8-27B, Inkling-2-Mini, Ternary-Bonsai-2.5-27B, Ternary-Bonsai-2-27B —
-the mirror of Splash 1.7.8's suggested-models.tsv) and the smaller quant
+the mirror of Splash 1.8.0's suggested-models.tsv) and the smaller quant
 variants for 24 GB Macs. Each row states its download size and RAM
 requirement, and the catalog picks, per model, the variant that fits the
 Mac's memory.

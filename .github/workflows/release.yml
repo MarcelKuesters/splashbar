@@ -7,11 +7,51 @@ on:
 permissions:
   contents: write
 
+# Bundled Splash standard runtime — fetched at release time, never committed
+# (Resources/splash-versions/ is git-excluded; see .git/info/exclude).
+env:
+  SPLASH_BUNDLE_VERSION: "1.8.0"
+
 jobs:
   build-and-release:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Fetch bundled Splash runtime
+        run: |
+          set -euo pipefail
+          VER="${SPLASH_BUNDLE_VERSION}"
+          BASE="https://github.com/incoai/splash/releases/download/${VER}"
+          ARCHIVE="splash-${VER}-arm64-macos26.tar.gz"
+          curl --fail --silent --show-error --location \
+            --output "${ARCHIVE}" "${BASE}/${ARCHIVE}"
+          curl --fail --silent --show-error --location \
+            --output "${ARCHIVE}.sha256" "${BASE}/${ARCHIVE}.sha256"
+          EXPECTED="$(tr -d '[:space:]' < "${ARCHIVE}.sha256")"
+          ACTUAL="$(shasum -a 256 "${ARCHIVE}" | awk '{print $1}')"
+          if [ "${EXPECTED}" != "${ACTUAL}" ]; then
+            echo "::error::SHA-256 mismatch for ${ARCHIVE}: expected ${EXPECTED}, got ${ACTUAL}"
+            exit 1
+          fi
+          # Same layout contract the app's own downloader enforces: exactly
+          # one top-level directory (stripped away on extract); the version
+          # markers must sit directly inside the destination.
+          TOP_COUNT="$(tar -tzf "${ARCHIVE}" | awk -F/ 'NF>1 {print $1}' | sort -u | wc -l | tr -d ' ')"
+          if [ "${TOP_COUNT}" != "1" ]; then
+            echo "::error::unexpected archive layout: ${TOP_COUNT} top-level entries"
+            exit 1
+          fi
+          DEST="Resources/splash-versions/${VER}"
+          mkdir -p "${DEST}"
+          tar -xzf "${ARCHIVE}" -C "${DEST}" --strip-components=1
+          for marker in install/launcher.py python/bin/python3 release.json; do
+            if [ ! -f "${DEST}/${marker}" ]; then
+              echo "::error::missing marker ${marker} after extraction"
+              exit 1
+            fi
+          done
+          rm -f "${ARCHIVE}" "${ARCHIVE}.sha256"
+          echo "Bundled Splash ${VER} staged at ${DEST}"
       - name: Build app
         env:
           SPLASHBAR_APP: ${{ github.workspace }}/SplashBar.app
@@ -29,16 +69,24 @@ jobs:
             SplashBar.dmg
             SplashBar.dmg.sha256
           body: |
-            **Neu in 1.3.0 — Qwen4-35B-A3B** (the Qwen4 generation, 1M-token context):
+            **Neu in 1.3.2 — gebündelter Splash-Standard (1.8.0)**
 
-            - Model catalog mirrors upstream Splash 1.7.6: Qwen4-35B-A3B
-              (`unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M`, 37 GB package) alongside
-              the proven Qwen3.6/3.8 entries.
-            - Downloads understand folder-split GGUFs (Qwen4's shards live in a
-              `VARIANT/` subfolder) and fetch Qwen4's draft from
-              RadixArk — plain git files are placed unverified like
-              huggingface_hub does, and the URL cache can no longer poison
-              retries after a connection cut.
+            - Die DMG enthält die Splash-Runtime jetzt wirklich:
+              `Contents/Resources/splash-versions/1.8.0` (~380 MB entpackt)
+              ist die Standard-Version der App und läuft direkt aus dem
+              Bundle — Neuinstallationen funktionieren offline, ohne
+              Homebrew und ohne Versions-Download.
+            - Der Release-Workflow lädt das Runtime-Archiv beim Tag aus dem
+              [incoai/splash](https://github.com/incoai/splash)-Release,
+              verifiziert SHA-256 und Marker
+              (`install/launcher.py`, `python/bin/python3`, `release.json`)
+              und packt es erst dann ins Bundle. Die v1.3.1-DMG blieb leer,
+              weil dieser Schritt fehlte.
+            - Launch-Auto-Repair zeigt einen toten LaunchAgent-Zeiger auf die
+              Bundle-Standard-Version um, wenn eine geladene Kopie fehlt.
+            - Modellkatalog spiegelt die suggested-models.tsv von Splash
+              1.8.0 (inhaltlich identisch zu 1.7.8: u. a. Qwen4-35B-A3B,
+              Inkling-2-Mini, Ternary-Bonsai-2.5-27B).
 
             **Install:** open the DMG and drag **SplashBar** into **Applications**.
 
@@ -47,6 +95,6 @@ jobs:
             time. Right-click the app in Applications → **Open** → confirm
             once; from then on it starts normally.
 
-            Requires **macOS 26.4+** and a local
-            [Splash](https://github.com/incoai/splash) server (or pick a
-            stable release in the app's version menu).
+            Requires **macOS 26.4+**. The standard Splash 1.8.0 runtime is
+            bundled — no separate Splash installation needed. Additional
+            versions stay optional downloads in the app's version menu.
