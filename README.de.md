@@ -163,7 +163,10 @@ wird gar nicht in den LaunchAgent geschrieben.
 
 API-Schlüssel und erlaubter Host sind optional. Sind sie gesetzt, werden sie
 als `--api-key` und `--allowed-host` in den Splash-LaunchAgent geschrieben;
-leer bleiben die Argumente vollständig weggelassen.
+leer bleiben die Argumente vollständig weggelassen. Der Schlüssel selbst liegt
+verschlüsselt im macOS-Schlüsselbund (nicht in der Klartext-Einstellungsdatei)
+und wird app-intern als HTTP-Header gesetzt — er erscheint nie in einer
+Kommandozeile, wo andere Prozesse ihn per `ps` lesen könnten.
 
 Die Modell-Liste durchsucht den von Splash genutzten Hugging-Face-Cache
 (`HF_HUB_CACHE`, `HF_HOME/hub` oder `~/.cache/huggingface/hub`) sowie

@@ -114,12 +114,14 @@ downloaded again. See **Backups** below for the offline way back.
 
 | Setting | Default | What it does |
 |---|---|---|
-| **API key** | none | Written as `--api-key` into the plist and sent as an `x-api-key` header on every health check and model probe, so a server started with a key still reads as green instead of "unreachable" |
+| **API key** | none | Written as `--api-key` into the plist and sent as an `x-api-key` header on every health check and model probe, so a server started with a key still reads as green instead of "unreachable". **Secure storage:** the key lives encrypted in the Keychain, never in the plaintext settings file; older installs migrate automatically on first start. Status probes run over URLSession with the header set in code — the key never appears in a process command line and cannot be read via `ps` |
 | **Allowed host** | none | Written as `--allowed-host`; the server only accepts requests from this host (useful when the port is not bound to loopback). An empty value removes the flag |
 
-Both fields are plain text and are stored in the plist in clear text — fine
-for a loopback-only server, but do not point a keyed server at the network
-with a key you care about.
+Both fields are stored in the plist in plain text — fine for a
+loopback-only server, but do not point a keyed server at the network
+with a key you care about. **Exception:** the API key itself lives
+encrypted in the Keychain; only the `--api-key` reference in the plist
+is plain text (see above).
 
 ## 6. Monitoring — "what does the dot color mean?"
 

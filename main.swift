@@ -91,7 +91,10 @@ struct SplashBarSettings {
         modelID = defaults.string(forKey: Key.modelID) ?? Self.defaultModelID
         additionalModelsPath = defaults.string(forKey: Key.additionalModelsPath) ?? ""
         maxContext = ContextSize(rawValue: defaults.string(forKey: Key.maxContext) ?? "") ?? Self.defaultMaxContext
-        apiKey = defaults.string(forKey: Key.apiKey) ?? Self.defaultAPIKey
+        // Key lives in the Keychain (issue #21, 5b); a legacy plaintext
+        // value migrates on first read and is removed from the plist.
+        APIKeyStore.migrateIfNeeded(defaults: defaults)
+        apiKey = APIKeyStore.read()
         allowedHost = defaults.string(forKey: Key.allowedHost) ?? Self.defaultAllowedHost
         modelCacheDirectory = defaults.string(forKey: Key.modelCacheDirectory) ?? Self.defaultModelCacheDirectory
         // Fresh installs default to the bundled standard version when the
@@ -118,7 +121,8 @@ struct SplashBarSettings {
         defaults.set(modelID, forKey: Key.modelID)
         defaults.set(additionalModelsPath, forKey: Key.additionalModelsPath)
         defaults.set(maxContext.rawValue, forKey: Key.maxContext)
-        defaults.set(apiKey, forKey: Key.apiKey)
+        APIKeyStore.write(apiKey) // Keychain — never back into the plaintext plist
+        defaults.removeObject(forKey: Key.apiKey)
         defaults.set(allowedHost, forKey: Key.allowedHost)
         defaults.set(modelCacheDirectory, forKey: Key.modelCacheDirectory)
         defaults.set(selectedVersion, forKey: Key.selectedVersion)
@@ -913,6 +917,74 @@ func shellQuote(_ value: String) -> String {
     "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'"
 }
 
+/// URLSession-based probe: returns the HTTP status and the body. The API key
+/// is set as a request header IN CODE — it never appears in a process command
+/// line, where any same-user process could read it via ps (issue #21, 5b).
+func httpProbe(_ url: URL, authKey: String, timeout: TimeInterval) -> (code: Int, body: String) {
+    var request = URLRequest(url: url)
+    request.timeoutInterval = timeout
+    request.cachePolicy = .reloadIgnoringLocalCacheData
+    if !authKey.isEmpty {
+        request.setValue(authKey, forHTTPHeaderField: "x-api-key")
+    }
+    let done = DispatchSemaphore(value: 0)
+    var code = 0
+    var body = Data()
+    let task = URLSession.shared.dataTask(with: request) { data, response, _ in
+        code = (response as? HTTPURLResponse)?.statusCode ?? 0
+        body = data ?? Data()
+        done.signal()
+    }
+    task.resume()
+    _ = done.wait(timeout: .now() + timeout + 5)
+    task.cancel()
+    return (code, String(data: body, encoding: .utf8) ?? "")
+}
+
+/// API key storage: the Keychain instead of the plaintext UserDefaults plist
+/// (issue #21, 5b). The app itself creates the item, so reading it back never
+/// prompts.
+enum APIKeyStore {
+    static let service = "local.splashbar"
+    static let account = "api-key"
+
+    private static var baseQuery: [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword,
+         kSecAttrService as String: service,
+         kSecAttrAccount as String: account]
+    }
+
+    static func read() -> String {
+        var query = baseQuery
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var item: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
+              let data = item as? Data else { return "" }
+        return String(data: data, encoding: .utf8) ?? ""
+    }
+
+    static func write(_ value: String) {
+        SecItemDelete(baseQuery as CFDictionary)
+        guard !value.isEmpty else { return }
+        var add = baseQuery
+        add[kSecValueData as String] = Data(value.utf8)
+        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+        SecItemAdd(add as CFDictionary, nil)
+    }
+
+    /// One-time migration from older builds: a key stored in the plaintext
+    /// UserDefaults plist moves into the Keychain and is deleted there.
+    static func migrateIfNeeded(defaults: UserDefaults) {
+        if read().isEmpty, let legacy = defaults.string(forKey: "apiKey"), !legacy.isEmpty {
+            write(legacy)
+        }
+        if defaults.string(forKey: "apiKey") != nil {
+            defaults.removeObject(forKey: "apiKey")
+        }
+    }
+}
+
 func serverAddress(for url: URL) -> String {
     let host = url.host() ?? "Server"
     let displayHost = host.contains(":") ? "[\(host)]" : host
@@ -1199,18 +1271,11 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 let healthURL = (healthComponents?.url ?? currentSettings.serverURL)
                     .appendingPathComponent("v1")
                     .appendingPathComponent("models")
-                var probeArguments = ["-s", "-m", shellQuote(String(currentSettings.requestTimeout))]
-                probeArguments += self.apiKeyHeaderArguments(currentSettings.apiKey)
-                probeArguments += ["-o", "/dev/null", "-w", shellQuote("%{http_code}"), shellQuote(healthURL.absoluteString)]
-                let code = sh("curl " + probeArguments.joined(separator: " "))
+                let probe = httpProbe(healthURL, authKey: currentSettings.apiKey, timeout: currentSettings.requestTimeout)
                 let child = sh("pgrep -P \(shellQuote(pid)) | head -1")
                 memoryGB = footprintGB(child.isEmpty ? pid : child)
-                model = self.currentModel(
-                    healthURL,
-                    timeout: currentSettings.requestTimeout,
-                    apiKey: currentSettings.apiKey
-                )
-                if code == "200" {
+                if probe.code == 200 {
+                    model = self.modelLabel(fromModelsJSON: probe.body)
                     state = memoryGB < currentSettings.idleThresholdGB ? .idle : .running
                 } else {
                     state = .loading
@@ -1220,23 +1285,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    /// curl arguments that add the `x-api-key` header for a configured key,
-    /// so a server started with `--api-key` accepts the request. An empty key
-    /// leaves the request unauthenticated.
-    private func apiKeyHeaderArguments(_ apiKey: String) -> [String] {
-        apiKey.isEmpty ? [] : ["-H", shellQuote("x-api-key: \(apiKey)")]
-    }
-
-    /// Liest das gerade geladene Modell vom Server (z. B. "mlx-community/Qwen3.8-27B-4bit")
-    /// und hält die Menüzeile mit einer Kürzung auf 34 Zeichen schmal.
-    /// Ein konfigurierter API-Key wird als `x-api-key`-Header mitgegeben, damit
-    /// ein mit `--api-key` gestarteter Server die Anfrage beantwortet.
-    func currentModel(_ url: URL, timeout: TimeInterval, apiKey: String = "") -> String {
-        var arguments = ["-s", "-m", shellQuote(String(timeout))]
-        arguments += apiKeyHeaderArguments(apiKey)
-        arguments.append(shellQuote(url.absoluteString))
-        let raw = sh("curl " + arguments.joined(separator: " "))
-        guard let data = raw.data(using: .utf8),
+    /// Parsed das gerade geladene Modell aus dem /v1/models-Body (z. B.
+    /// "unsloth/Qwen4-35B-A3B-GGUF") und haelt die Menuezeile mit einer
+    /// Kuerzung auf 34 Zeichen schmal. Der Transport laeuft ueber httpProbe
+    /// (URLSession, Header im Code — kein Key in der Kommandozeile).
+    func modelLabel(fromModelsJSON body: String) -> String {
+        guard let data = body.data(using: .utf8),
               let object = try? JSONSerialization.jsonObject(with: data),
               let dict = object as? [String: Any] else { return "" }
         if let entries = dict["data"] as? [[String: Any]] {

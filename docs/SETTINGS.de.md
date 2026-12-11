@@ -118,12 +118,14 @@ bis es neu heruntergeladen wurde. Die Offline-Rückroute steht unter
 
 | Einstellung | Standard | Was sie tut |
 |---|---|---|
-| **API-Schlüssel** | keiner | Wird als `--api-key` in das plist geschrieben und bei jedem Health-Check und Modell-Abfrage als `x-api-key`-Header gesendet, damit ein mit Schlüssel gestarteter Server weiterhin grün statt „nicht erreichbar" liest |
+| **API-Schlüssel** | keiner | Wird als `--api-key` in das plist geschrieben und bei jedem Health-Check und Modell-Abfrage als `x-api-key`-Header gesendet, damit ein mit Schlüssel gestarteter Server weiterhin grün statt „nicht erreichbar" liest. **Speicherung sicher:** Der Schlüssel liegt verschlüsselt im Schlüsselbund (Keychain), nie im Klartext der Einstellungsdatei; ältere Installationen migrieren beim ersten Start automatisch. Die Status-Probes laufen über URLSession mit Header im Code — der Schlüssel erscheint nie in einer Prozess-Kommandozeile und ist damit nicht über `ps` ablesbar |
 | **Erlaubter Host** | keiner | Wird als `--allowed-host` geschrieben; der Server akzeptiert nur Anfragen von diesem Host (nützlich, wenn der Port nicht an Loopback gebunden ist). Ein leerer Wert entfernt das Flag |
 
-Beide Felder sind Klartext und werden im plist im Klartext gespeichert —
-in Ordnung für einen nur-Loopback-Server, aber zeige einen mit Schlüssel
-versehenen Server nicht mit einem wichtigen Schlüssel ins Netzwerk.
+Beide Felder werden im plist im Klartext gespeichert — in Ordnung für
+einen nur-Loopback-Server, aber zeige einen mit Schlüssel versehenen
+Server nicht mit einem wichtigen Schlüssel ins Netzwerk. **Ausnahme:** Der
+API-Schlüssel selbst liegt verschlüsselt im Schlüsselbund, nur der
+`--api-key`-Verweis im plist ist Klartext (siehe oben).
 
 ## 6. Überwachung — „Was bedeuten die Punkt-Farben?"
 

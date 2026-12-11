@@ -162,7 +162,10 @@ to the LaunchAgent at all.
 
 The API key and the allowed host are optional. When set, they are written to
 the Splash LaunchAgent as `--api-key` and `--allowed-host`; when empty, the
-argument is left out entirely.
+argument is left out entirely. The key itself is stored encrypted in the
+macOS Keychain (not the plaintext settings file) and is sent as an HTTP
+header from inside the app — it never appears in a command line where other
+processes could read it with `ps`.
 
 The model list scans the Hugging Face cache used by Splash (`HF_HUB_CACHE`,
 `HF_HOME/hub`, or `~/.cache/huggingface/hub`) and LM Studio's
