@@ -72,6 +72,8 @@
 "status.searchingreleases" = "Searching available Splash versions …";
 "status.stopped" = "Splash is stopped";
 "status.watchdog.gaveup" = "Splash crashed — restart failed";
+"version.readonly.title" = "Version switch disabled";
+"version.readonly.detail" = "In \"External agent — read-only\" mode SplashBar never writes your LaunchAgent plist — and a version switch would rewrite it. Switch to \"Standard\" in Settings to manage Splash versions.";
 "status.version" = "Splash: %1$@";
 "status.versionchecking" = "Checking Splash version …";
 "validate.badplist" = "The given LaunchAgent plist does not start a Splash server and was not changed.";

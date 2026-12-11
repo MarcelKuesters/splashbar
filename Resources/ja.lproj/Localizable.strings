@@ -72,6 +72,8 @@
 "status.searchingreleases" = "利用可能なSplashバージョンを検索中…";
 "status.stopped" = "Splash停止済み";
 "status.watchdog.gaveup" = "Splashの異常終了 — 再起動に失敗しました";
+"version.readonly.title" = "バージョン変更は無効です";
+"version.readonly.detail" = "「外部エージェント — 読み取り専用」モードでは、SplashBar は LaunchAgent の plist に書き込みません — バージョン変更はそれを書き換えてしまいます。Splash のバージョンを管理するには、設定で「標準」に切り替えてください。";
 "status.version" = "Splash：%1$@";
 "status.versionchecking" = "Splashバージョン確認中…";
 "validate.badplist" = "指定されたLaunchAgent PlistはSplashサーバーを起動しないため変更されませんでした。";

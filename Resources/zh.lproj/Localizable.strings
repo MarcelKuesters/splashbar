@@ -72,6 +72,8 @@
 "status.searchingreleases" = "正在搜索可用的Splash版本…";
 "status.stopped" = "Splash 已停止";
 "status.watchdog.gaveup" = "Splash 崩溃 — 重启失败";
+"version.readonly.title" = "版本切换已禁用";
+"version.readonly.detail" = "在“外部代理 — 只读”模式下，SplashBar 绝不会写入你的 LaunchAgent plist——而版本切换会重写它。请在设置中切换到“标准”以管理 Splash 版本。";
 "status.version" = "Splash：%1$@";
 "status.versionchecking" = "正在检查Splash版本…";
 "validate.badplist" = "给定的 LaunchAgent Plist 不会启动 Splash 服务器，未被修改。";

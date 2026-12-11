@@ -72,6 +72,8 @@
 "status.searchingreleases" = "Поиск доступных версий Splash …";
 "status.stopped" = "Splash остановлен";
 "status.watchdog.gaveup" = "Splash аварийно завершился — перезапуск не удался";
+"version.readonly.title" = "Смена версии отключена";
+"version.readonly.detail" = "В режиме «Внешний агент — только чтение» SplashBar никогда не записывает ваш plist LaunchAgent, а смена версии переписала бы его. Переключитесь на «Стандарт» в настройках, чтобы управлять версиями Splash.";
 "status.version" = "Splash: %1$@";
 "status.versionchecking" = "Проверка версии Splash …";
 "validate.badplist" = "Указанный plist LaunchAgent не запускает сервер Splash и не был изменён.";

@@ -72,6 +72,8 @@
 "status.searchingreleases" = "Buscando versiones de Splash disponibles …";
 "status.stopped" = "Splash está detenido";
 "status.watchdog.gaveup" = "Splash falló — el reinicio no funcionó";
+"version.readonly.title" = "Cambio de versión desactivado";
+"version.readonly.detail" = "En el modo «Agente externo — solo lectura», SplashBar nunca escribe tu plist de LaunchAgent, y un cambio de versión la reescribiría. Cambia a «Estándar» en Ajustes para gestionar las versiones de Splash.";
 "status.version" = "Splash: %1$@";
 "status.versionchecking" = "Comprobando versión de Splash …";
 "validate.badplist" = "La plist del LaunchAgent indicada no inicia un servidor Splash y no se ha cambiado.";

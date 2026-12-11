@@ -2085,6 +2085,16 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc func chooseSplashVersion() {
+        // External-agent (read-only) mode never writes the plist — and a
+        // version switch re-points the LaunchAgent's executable there. Block
+        // it with an explanation instead of switching (or silently failing).
+        if settings.agentReadOnly {
+            let alert = NSAlert()
+            alert.messageText = tr("version.readonly.title")
+            alert.informativeText = tr("version.readonly.detail")
+            runClosableAlert(alert)
+            return
+        }
         isUpdatingSplash = true
         statusLine.title = tr("status.searchingreleases")
         versionItem.isEnabled = false
