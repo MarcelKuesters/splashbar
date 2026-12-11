@@ -47,6 +47,7 @@
 "settings.field.context" = "コンテキストサイズ（--max-context）";
 "settings.field.idle" = "待機閾値（GB）";
 "settings.field.launchatlogin" = "ログイン時に起動";
+"settings.field.agentreadonly" = "外部エージェント — 読み取り専用（plist を変更しない）";
 "settings.field.log" = "ログパス";
 "settings.field.other" = "✕ 非互換 / 未確認";
 "settings.field.plist" = "LaunchAgent Plist";
@@ -70,6 +71,7 @@
 "status.running" = "Splash稼働中 · %1$@";
 "status.searchingreleases" = "利用可能なSplashバージョンを検索中…";
 "status.stopped" = "Splash停止済み";
+"status.watchdog.gaveup" = "Splashの異常終了 — 再起動に失敗しました";
 "status.version" = "Splash：%1$@";
 "status.versionchecking" = "Splashバージョン確認中…";
 "validate.badplist" = "指定されたLaunchAgent PlistはSplashサーバーを起動しないため変更されませんでした。";

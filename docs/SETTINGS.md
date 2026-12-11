@@ -38,7 +38,8 @@ There are 15 settings in 6 groups.
 | Setting | Default | What it does |
 |---|---|---|
 | **LaunchAgent label** | `local.llm.splash` | The launchd service name — the address used for start/stop/status. Changing it requires the old plist to be removed first (otherwise the save is rejected) |
-| **LaunchAgent plist** | `~/Library/LaunchAgents/local.llm.splash.plist` | The file that defines how `splash serve` is started — the only piece that survives reboots. SplashBar **rewrites** this file on every save. Its `RunAtLoad` key follows the **Launch at login** toggle (group 1): **on** → the server starts at every login together with the app; **off** → the executable no longer auto-starts, and the menu's **Start** is the only way to launch it |
+| **LaunchAgent plist** | `~/Library/LaunchAgents/local.llm.splash.plist` | The file that defines how `splash serve` is started — the only piece that survives reboots. SplashBar **rewrites** this file on every save — *except in **External agent — read-only** mode* (next row). Its `RunAtLoad` key follows the **Launch at login** toggle (group 1): **on** → the server starts at every login together with the app; **off** → the executable no longer auto-starts, and the menu's **Start** is the only way to launch it |
+| **External agent — read-only** | off | For when the LaunchAgent should *not* be managed by SplashBar (e.g. your own wrapper script with `KeepAlive`, or a tailnet-wide `--host`). **On:** SplashBar **never writes** the plist — no `RunAtLoad` sync, no serve-argument/`KeepAlive` enforcement on save, no auto-repair. It reads the agent (status) and starts/stops it via `launchctl`; you maintain it. The crash watchdog is **off** in this mode. **Off** (default): SplashBar manages the agent as above. |
 | **Log path** | `~/Library/Logs/Splash/splash.log` | Where launchd writes the server's stdout/stderr (`StandardOutPath`/`StandardErrorPath`). "Open log" in the menu opens this file |
 
 In addition, the **version selector** in the menu (a menu entry, not a
@@ -52,6 +53,14 @@ the standard) and run straight from the bundle — no download, works offline.
 versions you download yourself (newer releases or older ones for testing). The
 selection is stored with the settings but changes the LaunchAgent's executable
 path directly — it never needs a "Save".
+
+**Crash watchdog (managed mode only):** if the server dies unexpectedly
+(running → stopped, without you pressing **Stop**), SplashBar restarts it
+via `launchctl` — with a backoff (at most 3 attempts per 5 minutes, then
+it shows "Splash crashed — restart failed") so a hard failure (e.g. a
+model that OOMs on every load) cannot loop. Every attempt is logged to the
+backup log. In **External agent — read-only** mode the watchdog is off
+(you own the lifecycle).
 
 ## 4. Model & context — "what does the server load?"
 

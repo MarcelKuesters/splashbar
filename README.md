@@ -49,6 +49,10 @@ that, with Qwen 3.8 27B, is no longer too dumb to handle my daily tasks. :-)
 - Reads the real memory footprint via `footprint(1)` — the model lives in
   GPU/phys_footprint, not in RSS
 - Start / Stop (frees RAM + VRAM) / Restart without opening Terminal
+- **Crash watchdog** restarts the server automatically after an unexpected
+  crash (backoff against crash loops); two LaunchAgent modes: SplashBar
+  manages the agent (default) or **"External agent — read-only"** when you
+  maintain it yourself and want SplashBar to never write your plist
 - Opens the chat UI at `http://127.0.0.1:8080` and the server log
 - Downloads models from Hugging Face with live progress and SHA-256
   verification — each download fetches the complete package (the GGUF, its

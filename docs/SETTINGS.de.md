@@ -38,7 +38,8 @@ Es gibt 15 Einstellungen in sechs Gruppen.
 | Einstellung | Standard | Was sie tut |
 |---|---|---|
 | **LaunchAgent-Label** | `local.llm.splash` | Der launchd-Dienstname — die Adresse für Start/Stopp/Status. Ein Wechsel erfordert, dass das alte plist vorher entfernt wird (sonst wird das Speichern abgelehnt) |
-| **LaunchAgent-plist** | `~/Library/LaunchAgents/local.llm.splash.plist` | Die Datei, die definiert, wie `splash serve` gestartet wird — das einzige Stück, das Neustarts überlebt. SplashBar **überschreibt** diese Datei bei jedem Speichern. Ihr `RunAtLoad`-Key folgt dem Schalter **Bei der Anmeldung starten** (Gruppe 1): **an** → der Server startet bei jedem Login zusammen mit der App; **aus** → das Executable startet nicht mehr automatisch, und **Starten** im Menü ist der einzige Weg, es zu fahren |
+| **LaunchAgent-plist** | `~/Library/LaunchAgents/local.llm.splash.plist` | Die Datei, die definiert, wie `splash serve` gestartet wird — das einzige Stück, das Neustarts überlebt. SplashBar **überschreibt** diese Datei bei jedem Speichern — *außer im Modus **Eigener Agent — nur lesen*** (nächste Zeile). Ihr `RunAtLoad`-Key folgt dem Schalter **Bei der Anmeldung starten** (Gruppe 1): **an** → der Server startet bei jedem Login zusammen mit der App; **aus** → das Executable startet nicht mehr automatisch, und **Starten** im Menü ist der einzige Weg, es zu fahren |
+| **Eigener Agent — nur lesen** | aus | Für den Fall, dass der LaunchAgent *nicht* von SplashBar verwaltet werden soll (z. B. ein eigenes Wrapper-Skript mit `KeepAlive` oder tailnet-weitem `--host`). **An:** SplashBar **schreibt nie** in die plist — kein `RunAtLoad`-Sync, kein Erzwingen von serve-Parametern/`KeepAlive` beim Speichern, keine Auto-Repair. Sie liest den Agenten (Status) und startet/stoppt ihn per `launchctl`; pflege ihn selbst. Der Crash-Watchdog ist in diesem Modus **aus**. **Aus** (Standard): SplashBar verwaltet den Agenten wie oben. |
 | **Protokollpfad** | `~/Library/Logs/Splash/splash.log` | Wohin launchd die stdout/stderr-Ausgabe des Servers schreibt (`StandardOutPath`/`StandardErrorPath`). „Protokoll anzeigen" im Menü öffnet diese Datei |
 
 Zusätzlich wechselt der **Versionsauswahl** im Menü (ein Menüeintrag, kein
@@ -53,6 +54,15 @@ es hält nur zusätzliche Versionen, die du selbst lädst (neuere Releases oder
 ältere zum Testen). Die Auswahl wird mit den Einstellungen
 gespeichert, ändert aber direkt den ausführbaren Pfad des LaunchAgenten —
 sie braucht nie ein „Speichern".
+
+**Crash-Watchdog (nur im Standard-Modus):** Stirbt der Server Unerwartet
+(lief → gestoppt, ohne dass du **Stoppen** gedrückt hast), startet ihn
+SplashBar selbst neu per `launchctl` — mit Backoff (max. 3 Versuche in
+5 Minuten, dann zeigt sie „Splash ist abgestürzt — Neustart
+fehlgeschlagen"), damit ein harter Fehler (z. B. ein Modell, das bei
+jedem Laden mit OOM crasht) nicht in eine Endlosschleife kippt. Jeder
+Versuch landet im Backup-Log. Im Modus **Eigener Agent — nur lesen** ist
+der Watchdog aus (du besitzt den Lebenszyklus).
 
 ## 4. Modell & Kontext — „Was lädt der Server?"
 

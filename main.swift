@@ -49,6 +49,7 @@ struct SplashBarSettings {
         static let modelCacheDirectory = "modelCacheDirectory"
         static let selectedVersion = "selectedVersion"
         static let launchAtLogin = "launchAtLogin"
+        static let agentReadOnly = "agentReadOnly"
     }
 
     var versionLabel: String
@@ -68,6 +69,14 @@ struct SplashBarSettings {
     var selectedVersion: String
     /// Whether SplashBar itself starts at login (its own LaunchAgent).
     var launchAtLogin: Bool
+    /// "External agent" mode (issue #21 point 2): SplashBar only READS the
+    /// server's LaunchAgent (status + Start/Stop via launchctl) and never
+    /// writes its plist — no RunAtLoad sync, no serve-argument/KeepAlive
+    /// enforcement on save, no auto-repair re-pointing. For people who run
+    /// their own agent (e.g. a KeepAlive wrapper serving a tailnet). Default
+    /// off = SplashBar manages the agent as before; the crash watchdog only
+    /// runs in managed mode.
+    var agentReadOnly: Bool
 
     init(defaults: UserDefaults = .standard) {
         versionLabel = Self.appVersion
@@ -94,6 +103,7 @@ struct SplashBarSettings {
         // so the checkbox matches the current launch-at-login behavior.
         launchAtLogin = defaults.object(forKey: Key.launchAtLogin) as? Bool
             ?? FileManager.default.fileExists(atPath: Self.appAgentPlistPath)
+        agentReadOnly = defaults.object(forKey: Key.agentReadOnly) as? Bool ?? false
     }
 
     func save(to defaults: UserDefaults = .standard) {
@@ -113,6 +123,7 @@ struct SplashBarSettings {
         defaults.set(modelCacheDirectory, forKey: Key.modelCacheDirectory)
         defaults.set(selectedVersion, forKey: Key.selectedVersion)
         defaults.set(launchAtLogin, forKey: Key.launchAtLogin)
+        defaults.set(agentReadOnly, forKey: Key.agentReadOnly)
     }
 }
 
@@ -955,6 +966,14 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var timer: Timer?
     var isUpdatingSplash = false
     var isQuitting = false
+    // Crash watchdog (managed mode only): brings the server back after an
+    // unexpected death, with a backoff so a hard failure cannot loop. Every
+    // field here is touched on the main thread (apply() / the menu actions).
+    private var userInitiatedStop = false
+    private var watchdogPausedUntil = Date.distantPast
+    private var lastProbeState: ServerState?
+    private var watchdogAttempts: [Date] = []
+    private var watchdogGaveUp = false
     var versionProgressWindow: NSWindow?
     var versionProgressText: NSTextField?
     var versionProgressSpinner: NSProgressIndicator?
@@ -1099,7 +1118,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Launch-time auto-repair: a selection that no longer resolves falls
         // back to the bundled standard, and a LaunchAgent still pointing at a
         // gone executable is re-pointed — before the first status read.
-        repairVersionSelectionIfBroken()
+        // External-agent mode manages its own agent, so no auto-repair.
+        if !settings.agentReadOnly {
+            repairVersionSelectionIfBroken()
+        }
         refresh()
         refreshSplashVersion()
         timer = Timer.scheduledTimer(withTimeInterval: settings.refreshInterval, repeats: true) { [weak self] _ in
@@ -1141,7 +1163,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if !self.settings.launchAtLogin {
                 self.applyLaunchAtLogin(false)
             }
-            self.syncAgentRunAtLogin(self.settings.launchAtLogin)
+            // External-agent mode: never touch the server agent's plist.
+            if !self.settings.agentReadOnly {
+                self.syncAgentRunAtLogin(self.settings.launchAtLogin)
+            }
         }
         let currentSettings = settings
         let serviceTarget = target
@@ -1223,6 +1248,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func apply(_ state: ServerState, _ memoryGB: Double, _ model: String = "") {
+        evaluateWatchdog(state)
         let color: NSColor
         switch state {
         case .running:
@@ -1236,7 +1262,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             statusLine.title = tr("status.loading")
         case .stopped:
             color = .systemGray
-            statusLine.title = tr("status.stopped")
+            statusLine.title = watchdogGaveUp
+                ? tr("status.watchdog.gaveup")
+                : tr("status.stopped")
         }
         memLine.title = state == .stopped
             ? tr("status.memfree")
@@ -1279,6 +1307,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc func start() {
+        // A manual start clears the stop intent and the watchdog's give-up
+        // state; the pause window covers the brief start-up.
+        userInitiatedStop = false
+        watchdogGaveUp = false
+        watchdogAttempts = []
+        pauseWatchdog()
         DispatchQueue.global().async {
             // Bootstrap the agent when it is not loaded, then kick the job
             // when no process is running: with a RunAtLoad=false agent the
@@ -1296,6 +1330,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc func stop() {
+        // The user asked for the server to stay down: the watchdog must not
+        // resurrect it. (Cleared again by a manual start.)
+        userInitiatedStop = true
+        pauseWatchdog()
         DispatchQueue.global().async {
             sh("launchctl kill SIGTERM \(shellQuote(self.target))")
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.refresh() }
@@ -1303,16 +1341,80 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc func restart() {
+        pauseWatchdog()
         DispatchQueue.global().async {
-            if self.isLoaded() {
-                sh("launchctl kickstart -k \(shellQuote(self.target))")
-            } else {
-                sh("launchctl bootstrap gui/\(self.uid) \(shellQuote(expandedPath(self.settings.agentPlistPath)))")
-                if self.servicePID(self.target) == nil {
-                    sh("launchctl kickstart \(shellQuote(self.target))")
-                }
-            }
+            self.bringServiceUp()
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.refresh() }
+        }
+    }
+
+    /// Brings the splash service up: bootstraps the agent when it is not
+    /// loaded, then kickstarts the job when no process is running. Shared by
+    /// the manual restart and the crash watchdog so both use one launchctl
+    /// sequence. Runs on a background thread (it shells out to launchctl).
+    func bringServiceUp() {
+        if isLoaded() {
+            sh("launchctl kickstart -k \(shellQuote(target))")
+        } else {
+            sh("launchctl bootstrap gui/\(uid) \(shellQuote(expandedPath(settings.agentPlistPath)))")
+            if servicePID(target) == nil {
+                sh("launchctl kickstart \(shellQuote(target))")
+            }
+        }
+    }
+
+    /// Holds the crash watchdog off for a short window while an app-driven
+    /// service action (stop/start/restart/settings-apply) is in flight, so the
+    /// transient "stopped" state during a kill-and-start is not mistaken for a
+    /// crash. Call on the main thread.
+    private func pauseWatchdog(_ seconds: TimeInterval = 20) {
+        watchdogPausedUntil = Date().addingTimeInterval(seconds)
+    }
+
+    /// Crash watchdog (managed mode only), driven from apply() on the main
+    /// thread with the freshly probed state. Detects an UNEXPECTED death — was
+    /// running/idle, now stopped, and not a user stop, not an app-driven
+    /// change, not inside a pause window — and restarts the service with a
+    /// backoff: at most 3 attempts per 5 minutes, then it gives up (the menu
+    /// shows the manual-start hint) so a hard failure such as a model that
+    /// OOMs on every load cannot loop. Every attempt is logged to the backup
+    /// log. In "external agent" mode the user owns the lifecycle, so the
+    /// watchdog stays out entirely.
+    private func evaluateWatchdog(_ newState: ServerState) {
+        let previous = lastProbeState
+        lastProbeState = newState
+
+        // Server is alive: clear the give-up hint. A stable run also ages the
+        // restart budget out of the 5-minute window on its own.
+        if newState == .running || newState == .idle {
+            if watchdogGaveUp {
+                watchdogGaveUp = false
+                BackupManager.shared.appendLog("watchdog: server is back up")
+            }
+            return
+        }
+
+        guard !settings.agentReadOnly else { return }
+        guard !isUpdatingSplash, !userInitiatedStop else { return }
+        guard Date() >= watchdogPausedUntil else { return }
+        // Only an unexpected death: previously running/idle, now stopped.
+        guard let prevState = previous,
+              prevState == .running || prevState == .idle,
+              newState == .stopped else { return }
+
+        let now = Date()
+        watchdogAttempts.removeAll { now.timeIntervalSince($0) > 300 }
+        guard watchdogAttempts.count < 3 else {
+            watchdogGaveUp = true
+            BackupManager.shared.appendLog(
+                "watchdog: gave up after 3 restart attempts in 5 min — manual start required")
+            return
+        }
+        watchdogAttempts.append(now)
+        BackupManager.shared.appendLog(
+            "watchdog: server died unexpectedly — restart attempt \(watchdogAttempts.count)/3")
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            self?.bringServiceUp()
         }
     }
 
@@ -1367,6 +1469,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let allowedHostField = NSTextField(string: settings.allowedHost)
         let launchAtLoginField = NSButton(checkboxWithTitle: tr("settings.field.launchatlogin"), target: nil, action: nil)
         launchAtLoginField.state = settings.launchAtLogin ? .on : .off
+        let agentReadOnlyField = NSButton(checkboxWithTitle: tr("settings.field.agentreadonly"), target: nil, action: nil)
+        agentReadOnlyField.state = settings.agentReadOnly ? .on : .off
         compatibleModelField.isEditable = false
         compatibleModelsField = compatibleModelField
         customModelIDField = customModelField
@@ -1383,6 +1487,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         let fields: [(String, NSView)] = [
             ("", launchAtLoginField),
+            ("", agentReadOnlyField),
             (tr("settings.field.url"), urlField),
             (tr("settings.field.compatible", currentSplashVersion), compatibleModelField),
             (tr("settings.field.custom"), customModelField),
@@ -1430,6 +1535,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let requestedAllowedHost = allowedHostField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         let additionalModelsPath = additionalPathField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         let requestedLaunchAtLogin = launchAtLoginField.state == .on
+        let requestedAgentReadOnly = agentReadOnlyField.state == .on
         let modelCacheDirectory = modelCacheField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let serverURL = validatedServerURL(serverText),
               requestedModel.isEmpty || validatedModelID(requestedModel),
@@ -1449,6 +1555,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         var updated = settings
         let currentLaunchAtLogin = settings.launchAtLogin
         updated.launchAtLogin = requestedLaunchAtLogin
+        updated.agentReadOnly = requestedAgentReadOnly
         let oldDefaultPlist = NSHomeDirectory() + "/Library/LaunchAgents/\(settings.launchdLabel).plist"
         updated.launchdLabel = agentLabelField.stringValue
         updated.agentPlistPath = plistField.stringValue
@@ -1484,7 +1591,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let agentEnvironment = readAgentPlist(at: updated.agentPlistPath)?["EnvironmentVariables"] as? [String: Any] ?? [:]
         let modelCacheChanged = agentEnvironment["HF_HUB_CACHE"] as? String != expandedPath(updated.modelCacheDirectory)
 
-        if serverUrlChanged || modelChanged || contextChanged || apiKeyChanged || allowedHostChanged || modelCacheChanged {
+        // External-agent mode never writes the plist, so the whole
+        // apply-arguments/restart block is skipped; the settings themselves
+        // are still saved below.
+        if !updated.agentReadOnly,
+           serverUrlChanged || modelChanged || contextChanged || apiKeyChanged || allowedHostChanged || modelCacheChanged {
+            pauseWatchdog()
             guard isValidServerUrl(serverURL, apiKey: requestedAPIKey) else {
                 showSettingsError(tr("settings.error.agent"))
                 return
@@ -1539,7 +1651,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // same toggle, so the executable never starts at login on its own.
         if requestedLaunchAtLogin != currentLaunchAtLogin {
             applyLaunchAtLogin(requestedLaunchAtLogin)
-            syncAgentRunAtLogin(requestedLaunchAtLogin)
+            // External-agent mode: don't touch the server agent's RunAtLoad.
+            if !updated.agentReadOnly {
+                syncAgentRunAtLogin(requestedLaunchAtLogin)
+            }
         }
         refresh()
     }

@@ -53,6 +53,10 @@ mehr dümmer erledigt als nötig. :-)
 - Liest den echten Speicherbezug über `footprint(1)` — das Modell liegt in
   GPU/phys_footprint, nicht in der RSS
 - Starten / Stoppen (freit RAM + VRAM) / Neu starten, ohne das Terminal zu öffnen
+- **Crash-Watchdog** startet den Server bei unerwartem Absturz selbst neu
+  (Backoff gegen Crash-Schleifen); zwei LaunchAgent-Modi: SplashBar verwaltet
+  den Agenten (Standard) oder **„Eigener Agent — nur lesen"**, wenn du ihn
+  selbst pflegst und sie nie in deine plist schreiben soll
 - Öffnet die Chat-Oberfläche unter `http://127.0.0.1:8080` sowie das Server-Protokoll
 - Lädt Modelle aus Hugging Face mit Live-Fortschritt und SHA-256-Prüfung —
   jeder Download holt das komplette Paket (das GGUF, seinen Vision-Projector

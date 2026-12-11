@@ -47,6 +47,7 @@
 "settings.field.context" = "Размер контекста (--max-context)";
 "settings.field.idle" = "Порог простоя (ГБ)";
 "settings.field.launchatlogin" = "Запускать при входе";
+"settings.field.agentreadonly" = "Внешний агент — только чтение (никогда не менять plist)";
 "settings.field.log" = "Путь к журналу";
 "settings.field.other" = "✕ Не подходит / не проверено";
 "settings.field.plist" = "Plist LaunchAgent";
@@ -70,6 +71,7 @@
 "status.running" = "Splash работает · %1$@";
 "status.searchingreleases" = "Поиск доступных версий Splash …";
 "status.stopped" = "Splash остановлен";
+"status.watchdog.gaveup" = "Splash аварийно завершился — перезапуск не удался";
 "status.version" = "Splash: %1$@";
 "status.versionchecking" = "Проверка версии Splash …";
 "validate.badplist" = "Указанный plist LaunchAgent не запускает сервер Splash и не был изменён.";

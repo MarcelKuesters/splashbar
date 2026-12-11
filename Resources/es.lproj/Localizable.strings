@@ -47,6 +47,7 @@
 "settings.field.context" = "Tamaño de contexto (--max-context)";
 "settings.field.idle" = "Umbral de inactividad (GB)";
 "settings.field.launchatlogin" = "Iniciar al iniciar sesión";
+"settings.field.agentreadonly" = "Agente externo — solo lectura (nunca modificar el plist)";
 "settings.field.log" = "Ruta del registro";
 "settings.field.other" = "✕ Incompatible / sin verificar";
 "settings.field.plist" = "Plist del LaunchAgent";
@@ -70,6 +71,7 @@
 "status.running" = "Splash está funcionando · %1$@";
 "status.searchingreleases" = "Buscando versiones de Splash disponibles …";
 "status.stopped" = "Splash está detenido";
+"status.watchdog.gaveup" = "Splash falló — el reinicio no funcionó";
 "status.version" = "Splash: %1$@";
 "status.versionchecking" = "Comprobando versión de Splash …";
 "validate.badplist" = "La plist del LaunchAgent indicada no inicia un servidor Splash y no se ha cambiado.";
