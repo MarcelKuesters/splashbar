@@ -118,7 +118,7 @@ bis es neu heruntergeladen wurde. Die Offline-Rückroute steht unter
 
 | Einstellung | Standard | Was sie tut |
 |---|---|---|
-| **API-Schlüssel** | keiner | Wird als `--api-key` in das plist geschrieben und bei jedem Health-Check und Modell-Abfrage als `x-api-key`-Header gesendet, damit ein mit Schlüssel gestarteter Server weiterhin grün statt „nicht erreichbar" liest. **Speicherung sicher:** Der Schlüssel liegt verschlüsselt im Schlüsselbund (Keychain), nie im Klartext der Einstellungsdatei; ältere Installationen migrieren beim ersten Start automatisch. Die Status-Probes laufen über URLSession mit Header im Code — der Schlüssel erscheint nie in einer Prozess-Kommandozeile und ist damit nicht über `ps` ablesbar |
+| **API-Schlüssel** | keiner | Wird bei Splash **ab 1.8.0** als Umgebungsvariable `SPLASH_API_KEY` in das plist geschrieben (nicht per `ps` lesbar), bei älteren Versionen als `--api-key`-Flag; bei jedem Health-Check und Modell-Abfrage als `x-api-key`-Header gesendet, damit ein mit Schlüssel gestarteter Server weiterhin grün statt „nicht erreichbar" liest. **Speicherung sicher:** Der Schlüssel liegt verschlüsselt im Schlüsselbund (Keychain), nie im Klartext der Einstellungsdatei; ältere Installationen migrieren beim ersten Start automatisch. Die Status-Probes laufen über URLSession mit Header im Code — der Schlüssel erscheint nie in einer Prozess-Kommandozeile und ist damit nicht über `ps` ablesbar |
 | **Erlaubter Host** | keiner | Wird als `--allowed-host` geschrieben; der Server akzeptiert nur Anfragen von diesem Host (nützlich, wenn der Port nicht an Loopback gebunden ist). Ein leerer Wert entfernt das Flag |
 
 Beide Felder werden im plist im Klartext gespeichert — in Ordnung für

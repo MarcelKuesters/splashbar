@@ -885,6 +885,36 @@ func upsertServeArgument(_ flag: String, _ value: String, into arguments: inout 
     }
 }
 
+/// Removes a serve flag together with its value in both spellings
+/// ("--flag value" and "--flag=value"), including a dangling flag without
+/// a value. Used when a setting moves to a different carrier (the API key
+/// from a command-line flag to the plist's environment on Splash 1.8.0+).
+func removeServeArgument(_ flag: String, from arguments: inout [String]) {
+    while let index = arguments.firstIndex(of: flag) {
+        if arguments.indices.contains(index + 1) {
+            arguments.removeSubrange(index...index + 1)
+        } else {
+            arguments.remove(at: index)
+        }
+    }
+    while let index = arguments.firstIndex(where: { $0.hasPrefix(flag + "=") }) {
+        arguments.remove(at: index)
+    }
+}
+
+/// Splash 1.8.0+ reads the API key from the SPLASH_API_KEY environment
+/// variable by default (serve CLI: "(default: SPLASH_API_KEY)"), so the key
+/// can travel in the plist's EnvironmentVariables instead of the server's
+/// command line, where any same-user process could read it via ps. Older
+/// versions keep the --api-key flag; "global" (an unknown PATH version)
+/// stays conservative with the flag as well.
+func splashVersionTakesEnvAPIKey(_ version: String) -> Bool {
+    let parts = version.split(separator: ".").compactMap { Int($0) }
+    guard parts.count >= 2 else { return false }
+    if parts[0] != 1 { return parts[0] > 1 }
+    return parts[1] >= 8
+}
+
 @discardableResult
 func sh(_ cmd: String) -> String {
     let p = Process()
@@ -1100,7 +1130,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var target: String { "gui/\(uid)/\(settings.launchdLabel)" }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        if let arguments = readAgentPlist(at: settings.agentPlistPath)?["ProgramArguments"] as? [String] {
+        if let agentPlist = readAgentPlist(at: settings.agentPlistPath),
+           let arguments = agentPlist["ProgramArguments"] as? [String] {
             if let configuredModel = modelID(in: arguments), configuredModel != settings.modelID {
                 settings.modelID = configuredModel
                 settings.save()
@@ -1109,7 +1140,17 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 settings.maxContext = configuredContext
                 settings.save()
             }
-            if let configuredAPIKey = argumentValue("--api-key", in: arguments), configuredAPIKey != settings.apiKey {
+            // The API key travels in the plist's EnvironmentVariables on
+            // Splash 1.8.0+ and as a --api-key flag on older versions;
+            // adopt whichever form the plist carries.
+            let configuredAPIKey: String?
+            if splashVersionTakesEnvAPIKey(settings.selectedVersion),
+               let environment = agentPlist["EnvironmentVariables"] as? [String: String] {
+                configuredAPIKey = environment["SPLASH_API_KEY"]
+            } else {
+                configuredAPIKey = argumentValue("--api-key", in: arguments)
+            }
+            if let configuredAPIKey, configuredAPIKey != settings.apiKey {
                 settings.apiKey = configuredAPIKey
                 settings.save()
             }
@@ -1663,10 +1704,16 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let modelChanged = !requestedModel.isEmpty && requestedModel != currentAgentModel
         let currentAgentContext = contextSize(in: agentArguments) ?? .auto
         let contextChanged = requestedContext != currentAgentContext
-        let apiKeyChanged = requestedAPIKey != (argumentValue("--api-key", in: agentArguments) ?? "")
+        // The API key travels in the plist's EnvironmentVariables on Splash
+        // 1.8.0+ and as a --api-key flag on older versions — compare against
+        // whichever form the selected version uses.
+        let agentEnvironment = readAgentPlist(at: updated.agentPlistPath)?["EnvironmentVariables"] as? [String: Any] ?? [:]
+        let plistAPIKey = splashVersionTakesEnvAPIKey(updated.selectedVersion)
+            ? (agentEnvironment["SPLASH_API_KEY"] as? String ?? "")
+            : (argumentValue("--api-key", in: agentArguments) ?? "")
+        let apiKeyChanged = requestedAPIKey != plistAPIKey
         let allowedHostChanged = requestedAllowedHost != (argumentValue("--allowed-host", in: agentArguments) ?? "")
         // The cache directory lives in the plist's EnvironmentVariables (HF_HUB_CACHE).
-        let agentEnvironment = readAgentPlist(at: updated.agentPlistPath)?["EnvironmentVariables"] as? [String: Any] ?? [:]
         let modelCacheChanged = agentEnvironment["HF_HUB_CACHE"] as? String != expandedPath(updated.modelCacheDirectory)
 
         // External-agent mode never writes the plist, so the whole
@@ -1968,7 +2015,26 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         // Optional serve arguments: written only when the user entered a
         // value, removed entirely when the field is empty.
-        upsertServeArgument("--api-key", updatedSettings.apiKey, into: &arguments)
+        // API key: Splash 1.8.0+ takes it from the SPLASH_API_KEY environment
+        // variable (invisible in ps) instead of the --api-key command-line
+        // flag; whichever form is NOT in use is removed so a previous
+        // configuration leaves no trace.
+        if splashVersionTakesEnvAPIKey(updatedSettings.selectedVersion) {
+            var keyEnvironment = plist["EnvironmentVariables"] as? [String: String] ?? [:]
+            if updatedSettings.apiKey.isEmpty {
+                keyEnvironment.removeValue(forKey: "SPLASH_API_KEY")
+            } else {
+                keyEnvironment["SPLASH_API_KEY"] = updatedSettings.apiKey
+            }
+            plist["EnvironmentVariables"] = keyEnvironment
+            removeServeArgument("--api-key", from: &arguments)
+        } else {
+            upsertServeArgument("--api-key", updatedSettings.apiKey, into: &arguments)
+            if var keyEnvironment = plist["EnvironmentVariables"] as? [String: String] {
+                keyEnvironment.removeValue(forKey: "SPLASH_API_KEY")
+                plist["EnvironmentVariables"] = keyEnvironment
+            }
+        }
         upsertServeArgument("--allowed-host", updatedSettings.allowedHost, into: &arguments)
 
         plist["Label"] = updatedSettings.launchdLabel
