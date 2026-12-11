@@ -69,24 +69,75 @@ jobs:
             SplashBar.dmg
             SplashBar.dmg.sha256
           body: |
-            **Neu in 1.3.2 — gebündelter Splash-Standard (1.8.0)**
+            **Neu in 1.4.0 — Backup opt-in, „Eigener Agent"-Modus, Watchdog, sichere API-Keys**
 
-            - Die DMG enthält die Splash-Runtime jetzt wirklich:
-              `Contents/Resources/splash-versions/1.8.0` (~380 MB entpackt)
-              ist die Standard-Version der App und läuft direkt aus dem
-              Bundle — Neuinstallationen funktionieren offline, ohne
-              Homebrew und ohne Versions-Download.
-            - Der Release-Workflow lädt das Runtime-Archiv beim Tag aus dem
-              [incoai/splash](https://github.com/incoai/splash)-Release,
-              verifiziert SHA-256 und Marker
-              (`install/launcher.py`, `python/bin/python3`, `release.json`)
-              und packt es erst dann ins Bundle. Die v1.3.1-DMG blieb leer,
-              weil dieser Schritt fehlte.
-            - Launch-Auto-Repair zeigt einen toten LaunchAgent-Zeiger auf die
-              Bundle-Standard-Version um, wenn eine geladene Kopie fehlt.
-            - Modellkatalog spiegelt die suggested-models.tsv von Splash
-              1.8.0 (inhaltlich identisch zu 1.7.8: u. a. Qwen4-35B-A3B,
-              Inkling-2-Mini, Ternary-Bonsai-2.5-27B).
+            - **Automatische Snapshots sind jetzt opt-in** (Standard: aus). Die erste
+              Aktivierung macht einen Selbsttest; alle Backup-Aktionen liegen gruppiert
+              im neuen **Backup**-Untermenü, der Ein-Klick-Restore „Zuletzt bekannt gut"
+              bleibt als letzter Eintrag erhalten.
+            - **„Eigener Agent — nur lesen"** (neue Checkbox in den Einstellungen):
+              SplashBar steuert den Server nur (Start/Stop/Status) und schreibt **nie**
+              in die LaunchAgent-plist — kein 5-Sekunden-RunAtLoad-Sync, keine
+              Argumente-Ersetzung beim Speichern, kein Auto-Repair, kein Versionswechsel
+              (mit Erklär-Hinweis). Für alle, die ihren eigenen Agenten pflegen (z. B.
+              ein KeepAlive-Wrapper fürs Tailnet).
+            - **Crash-Watchdog** (Standard-Modus): startet den Server nach unerwartetem
+              Absturz automatisch neu — mit Backoff (max. 3 Versuche / 5 Min., dann
+              Hinweis auf manuellen Start). Erkennt auch Crashes während des
+              Modellladens; Nutzer-Stopps und app-getriebene Neustarts werden nie
+              „wiederbelebt".
+            - **„Stoppen" entlädt den Job** (`launchctl bootout`, Fallback Kill):
+              Agenten mit `KeepAlive=true` bleiben jetzt wirklich gestoppt, statt
+              sofort neu zu starten.
+            - **API-Schlüssel gehärtet:** Der Key liegt verschlüsselt im **Schlüsselbund**
+              (alte Klartext-Einträge migrieren beim ersten Start automatisch) und wird
+              app-intern als HTTP-Header gesetzt — er erscheint nie in einer
+              Prozess-Kommandozeile und ist damit nicht per `ps` ablesbar. Ab Splash
+              1.8.0 reist er zum Server als `SPLASH_API_KEY`-Umgebungsvariable statt als
+              `--api-key`-Flag; ältere Versionen behalten das Flag.
+            - **Robustheit:** `sh()` liest stdout und stderr parallel — ein Befehl mit
+              mehr als ~64 KB Ausgabe friert die App nicht mehr ein. „Neu starten" und
+              Watchdog laden die launchd-Definition immer neu (bootout + bootstrap),
+              damit nach einer plist-Änderung nie die alte Cache-Definition startet.
+            - **Dokumentation aufgefrischt:** Gebündeltes Splash 1.8.0 ist die
+              Standard-Version, Modell-Auswahl in einer Liste mit Kompatibilität am
+              Eintrag, Qwen4-35B-A3B als Referenzmodell.
+
+            ---
+
+            **What's new in 1.4.0 — backup opt-in, "external agent" mode, watchdog, hardened API keys**
+
+            - **Automatic snapshots are now opt-in** (off by default). The first
+              activation runs a snapshot self-test; all backup actions live grouped in
+              the new **Backup** submenu, with the one-click "Last known good" restore
+              kept as its last entry.
+            - **"External agent — read-only"** (new checkbox in Settings): SplashBar
+              only controls the server (start/stop/status) and **never** writes the
+              LaunchAgent plist — no 5-second RunAtLoad sync, no argument enforcement on
+              save, no auto-repair, no version switching (guarded with an explanation).
+              For anyone maintaining their own agent (e.g. a KeepAlive wrapper serving
+              a tailnet).
+            - **Crash watchdog** (managed mode): restarts the server automatically after
+              an unexpected crash — with a backoff (max 3 attempts / 5 min, then a
+              manual-start hint). Catches crashes during the model load as well; user
+              stops and app-driven restarts are never "resurrected".
+            - **"Stop" now unloads the job** (`launchctl bootout`, kill fallback):
+              agents with `KeepAlive=true` actually stay stopped instead of respawning
+              instantly.
+            - **API key hardened:** the key lives encrypted in the **Keychain** (legacy
+              plaintext entries migrate automatically on first start) and is sent as an
+              HTTP header from inside the app — it never appears in a process command
+              line and cannot be read via `ps`. On Splash 1.8.0+ it travels to the
+              server as the `SPLASH_API_KEY` environment variable instead of the
+              `--api-key` flag; older versions keep the flag.
+            - **Robustness:** `sh()` reads stdout and stderr concurrently — a command
+              emitting more than ~64 KB of output no longer freezes the app. "Restart"
+              and the watchdog always reload the launchd definition (bootout +
+              bootstrap), so a stale cached definition can never start after a plist
+              change.
+            - **Docs refreshed:** bundled Splash 1.8.0 is the standard, model selection
+              in one list with the compatibility verdict on each entry, Qwen4-35B-A3B as
+              the reference model.
 
             **Install:** open the DMG and drag **SplashBar** into **Applications**.
 
