@@ -73,7 +73,7 @@
 "status.stopped" = "Splash ist gestoppt";
 "status.watchdog.gaveup" = "Splash ist abgestürzt — Neustart fehlgeschlagen";
 "version.readonly.title" = "Versionswechsel deaktiviert";
-"version.readonly.detail" = "Im Modus „Eigener Agent — nur lesen" schreibt SplashBar nie in deine LaunchAgent-plist — ein Versionswechsel würde sie aber umschreiben. Wechsle in den Einstellungen zu „Standard", um Splash-Versionen zu verwalten.";
+"version.readonly.detail" = "Im Modus „Eigener Agent — nur lesen“ schreibt SplashBar nie in deine LaunchAgent-plist — ein Versionswechsel würde sie aber umschreiben. Wechsle in den Einstellungen zu „Standard“, um Splash-Versionen zu verwalten.";
 "status.version" = "Splash: %1$@";
 "status.versionchecking" = "Splash-Version wird geprüft …";
 "validate.badplist" = "Die angegebene LaunchAgent-Plist startet keinen Splash-Server und wurde nicht geändert.";
