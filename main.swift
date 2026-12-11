@@ -49,6 +49,7 @@ struct SplashBarSettings {
         static let modelCacheDirectory = "modelCacheDirectory"
         static let selectedVersion = "selectedVersion"
         static let launchAtLogin = "launchAtLogin"
+        static let agentReadOnly = "agentReadOnly"
     }
 
     var versionLabel: String
@@ -68,6 +69,14 @@ struct SplashBarSettings {
     var selectedVersion: String
     /// Whether SplashBar itself starts at login (its own LaunchAgent).
     var launchAtLogin: Bool
+    /// "External agent" mode (issue #21 point 2): SplashBar only READS the
+    /// server's LaunchAgent (status + Start/Stop via launchctl) and never
+    /// writes its plist — no RunAtLoad sync, no serve-argument/KeepAlive
+    /// enforcement on save, no auto-repair re-pointing. For people who run
+    /// their own agent (e.g. a KeepAlive wrapper serving a tailnet). Default
+    /// off = SplashBar manages the agent as before; the crash watchdog only
+    /// runs in managed mode.
+    var agentReadOnly: Bool
 
     init(defaults: UserDefaults = .standard) {
         versionLabel = Self.appVersion
@@ -82,7 +91,10 @@ struct SplashBarSettings {
         modelID = defaults.string(forKey: Key.modelID) ?? Self.defaultModelID
         additionalModelsPath = defaults.string(forKey: Key.additionalModelsPath) ?? ""
         maxContext = ContextSize(rawValue: defaults.string(forKey: Key.maxContext) ?? "") ?? Self.defaultMaxContext
-        apiKey = defaults.string(forKey: Key.apiKey) ?? Self.defaultAPIKey
+        // Key lives in the Keychain (issue #21, 5b); a legacy plaintext
+        // value migrates on first read and is removed from the plist.
+        APIKeyStore.migrateIfNeeded(defaults: defaults)
+        apiKey = APIKeyStore.read()
         allowedHost = defaults.string(forKey: Key.allowedHost) ?? Self.defaultAllowedHost
         modelCacheDirectory = defaults.string(forKey: Key.modelCacheDirectory) ?? Self.defaultModelCacheDirectory
         // Fresh installs default to the bundled standard version when the
@@ -94,6 +106,7 @@ struct SplashBarSettings {
         // so the checkbox matches the current launch-at-login behavior.
         launchAtLogin = defaults.object(forKey: Key.launchAtLogin) as? Bool
             ?? FileManager.default.fileExists(atPath: Self.appAgentPlistPath)
+        agentReadOnly = defaults.object(forKey: Key.agentReadOnly) as? Bool ?? false
     }
 
     func save(to defaults: UserDefaults = .standard) {
@@ -108,11 +121,13 @@ struct SplashBarSettings {
         defaults.set(modelID, forKey: Key.modelID)
         defaults.set(additionalModelsPath, forKey: Key.additionalModelsPath)
         defaults.set(maxContext.rawValue, forKey: Key.maxContext)
-        defaults.set(apiKey, forKey: Key.apiKey)
+        APIKeyStore.write(apiKey) // Keychain — never back into the plaintext plist
+        defaults.removeObject(forKey: Key.apiKey)
         defaults.set(allowedHost, forKey: Key.allowedHost)
         defaults.set(modelCacheDirectory, forKey: Key.modelCacheDirectory)
         defaults.set(selectedVersion, forKey: Key.selectedVersion)
         defaults.set(launchAtLogin, forKey: Key.launchAtLogin)
+        defaults.set(agentReadOnly, forKey: Key.agentReadOnly)
     }
 }
 
@@ -870,6 +885,36 @@ func upsertServeArgument(_ flag: String, _ value: String, into arguments: inout 
     }
 }
 
+/// Removes a serve flag together with its value in both spellings
+/// ("--flag value" and "--flag=value"), including a dangling flag without
+/// a value. Used when a setting moves to a different carrier (the API key
+/// from a command-line flag to the plist's environment on Splash 1.8.0+).
+func removeServeArgument(_ flag: String, from arguments: inout [String]) {
+    while let index = arguments.firstIndex(of: flag) {
+        if arguments.indices.contains(index + 1) {
+            arguments.removeSubrange(index...index + 1)
+        } else {
+            arguments.remove(at: index)
+        }
+    }
+    while let index = arguments.firstIndex(where: { $0.hasPrefix(flag + "=") }) {
+        arguments.remove(at: index)
+    }
+}
+
+/// Splash 1.8.0+ reads the API key from the SPLASH_API_KEY environment
+/// variable by default (serve CLI: "(default: SPLASH_API_KEY)"), so the key
+/// can travel in the plist's EnvironmentVariables instead of the server's
+/// command line, where any same-user process could read it via ps. Older
+/// versions keep the --api-key flag; "global" (an unknown PATH version)
+/// stays conservative with the flag as well.
+func splashVersionTakesEnvAPIKey(_ version: String) -> Bool {
+    let parts = version.split(separator: ".").compactMap { Int($0) }
+    guard parts.count >= 2 else { return false }
+    if parts[0] != 1 { return parts[0] > 1 }
+    return parts[1] >= 8
+}
+
 @discardableResult
 func sh(_ cmd: String) -> String {
     let p = Process()
@@ -877,15 +922,97 @@ func sh(_ cmd: String) -> String {
     p.arguments = ["-c", cmd]
     let out = Pipe()
     p.standardOutput = out
-    p.standardError = Pipe()
+    let err = Pipe()
+    p.standardError = err
     do { try p.run() } catch { return "" }
-    p.waitUntilExit()
+    // Drain BOTH pipes while the child runs: a pipe buffer holds ~64 KB, so
+    // a command that writes more blocks on write — and reading only after
+    // waitUntilExit() then deadlocks (each side waits for the other; the old
+    // code never read stderr at all, same failure mode). stdout is drained
+    // on this thread, stderr in parallel until EOF (availableData returns
+    // empty once the write end closes); only then wait for the exit.
+    let errDone = DispatchGroup()
+    errDone.enter()
+    DispatchQueue.global(qos: .utility).async {
+        while !err.fileHandleForReading.availableData.isEmpty {}
+        errDone.leave()
+    }
     let data = out.fileHandleForReading.readDataToEndOfFile()
+    errDone.wait()
+    p.waitUntilExit()
     return (String(data: data, encoding: .utf8) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
 }
 
 func shellQuote(_ value: String) -> String {
     "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'"
+}
+
+/// URLSession-based probe: returns the HTTP status and the body. The API key
+/// is set as a request header IN CODE — it never appears in a process command
+/// line, where any same-user process could read it via ps (issue #21, 5b).
+func httpProbe(_ url: URL, authKey: String, timeout: TimeInterval) -> (code: Int, body: String) {
+    var request = URLRequest(url: url)
+    request.timeoutInterval = timeout
+    request.cachePolicy = .reloadIgnoringLocalCacheData
+    if !authKey.isEmpty {
+        request.setValue(authKey, forHTTPHeaderField: "x-api-key")
+    }
+    let done = DispatchSemaphore(value: 0)
+    var code = 0
+    var body = Data()
+    let task = URLSession.shared.dataTask(with: request) { data, response, _ in
+        code = (response as? HTTPURLResponse)?.statusCode ?? 0
+        body = data ?? Data()
+        done.signal()
+    }
+    task.resume()
+    _ = done.wait(timeout: .now() + timeout + 5)
+    task.cancel()
+    return (code, String(data: body, encoding: .utf8) ?? "")
+}
+
+/// API key storage: the Keychain instead of the plaintext UserDefaults plist
+/// (issue #21, 5b). The app itself creates the item, so reading it back never
+/// prompts.
+enum APIKeyStore {
+    static let service = "local.splashbar"
+    static let account = "api-key"
+
+    private static var baseQuery: [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword,
+         kSecAttrService as String: service,
+         kSecAttrAccount as String: account]
+    }
+
+    static func read() -> String {
+        var query = baseQuery
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var item: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
+              let data = item as? Data else { return "" }
+        return String(data: data, encoding: .utf8) ?? ""
+    }
+
+    static func write(_ value: String) {
+        SecItemDelete(baseQuery as CFDictionary)
+        guard !value.isEmpty else { return }
+        var add = baseQuery
+        add[kSecValueData as String] = Data(value.utf8)
+        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+        SecItemAdd(add as CFDictionary, nil)
+    }
+
+    /// One-time migration from older builds: a key stored in the plaintext
+    /// UserDefaults plist moves into the Keychain and is deleted there.
+    static func migrateIfNeeded(defaults: UserDefaults) {
+        if read().isEmpty, let legacy = defaults.string(forKey: "apiKey"), !legacy.isEmpty {
+            write(legacy)
+        }
+        if defaults.string(forKey: "apiKey") != nil {
+            defaults.removeObject(forKey: "apiKey")
+        }
+    }
 }
 
 func serverAddress(for url: URL) -> String {
@@ -955,6 +1082,14 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var timer: Timer?
     var isUpdatingSplash = false
     var isQuitting = false
+    // Crash watchdog (managed mode only): brings the server back after an
+    // unexpected death, with a backoff so a hard failure cannot loop. Every
+    // field here is touched on the main thread (apply() / the menu actions).
+    private var userInitiatedStop = false
+    private var watchdogPausedUntil = Date.distantPast
+    private var lastProbeState: ServerState?
+    private var watchdogAttempts: [Date] = []
+    private var watchdogGaveUp = false
     var versionProgressWindow: NSWindow?
     var versionProgressText: NSTextField?
     var versionProgressSpinner: NSProgressIndicator?
@@ -995,7 +1130,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var target: String { "gui/\(uid)/\(settings.launchdLabel)" }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        if let arguments = readAgentPlist(at: settings.agentPlistPath)?["ProgramArguments"] as? [String] {
+        if let agentPlist = readAgentPlist(at: settings.agentPlistPath),
+           let arguments = agentPlist["ProgramArguments"] as? [String] {
             if let configuredModel = modelID(in: arguments), configuredModel != settings.modelID {
                 settings.modelID = configuredModel
                 settings.save()
@@ -1004,7 +1140,17 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 settings.maxContext = configuredContext
                 settings.save()
             }
-            if let configuredAPIKey = argumentValue("--api-key", in: arguments), configuredAPIKey != settings.apiKey {
+            // The API key travels in the plist's EnvironmentVariables on
+            // Splash 1.8.0+ and as a --api-key flag on older versions;
+            // adopt whichever form the plist carries.
+            let configuredAPIKey: String?
+            if splashVersionTakesEnvAPIKey(settings.selectedVersion),
+               let environment = agentPlist["EnvironmentVariables"] as? [String: String] {
+                configuredAPIKey = environment["SPLASH_API_KEY"]
+            } else {
+                configuredAPIKey = argumentValue("--api-key", in: arguments)
+            }
+            if let configuredAPIKey, configuredAPIKey != settings.apiKey {
                 settings.apiKey = configuredAPIKey
                 settings.save()
             }
@@ -1014,28 +1160,15 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         }
 
-        // Hermes backup: configure the snapshot manager. First launch runs
-        // the self-test on a background thread; a failure shows an alert and
-        // keeps retrying on every menu refresh.
+        // Hermes backup: configure the snapshot manager. The periodic
+        // automatic snapshots are opt-in: nothing runs until the user turns
+        // on the "Autosnapshots" menu item (default off, see
+        // BackupManager.setAutoSnapshots). The self-test runs at that
+        // moment, not at launch.
         BackupManager.shared.configure(
             splashPlistPath: ("~/Library/LaunchAgents/local.llm.splash.plist" as NSString)
                 .expandingTildeInPath,
             serverURL: settings.serverURL)
-        if !BackupManager.shared.isConfigured {
-            DispatchQueue.global(qos: .utility).async { [weak self] in
-                BackupManager.shared.enable()
-                let passed = BackupManager.shared.selfTestResult
-                DispatchQueue.main.async {
-                    self?.backupKnownGoodItem?.title = BackupManager.shared.knownGoodMenuTitle()
-                    if passed == false {
-                        let alert = NSAlert()
-                        alert.messageText = tr("setup.backup.title")
-                        alert.informativeText = tr("setup.backup.fail")
-                        self?.runClosableAlert(alert)
-                    }
-                }
-            }
-        }
 
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let image = NSImage(systemSymbolName: "brain", accessibilityDescription: "Splash") {
@@ -1071,11 +1204,20 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         logMenu.addItem(clearLogItem)
         logItem.submenu = logMenu
         menu.addItem(logItem)
-        backupKnownGoodItem = add(menu, tr("menu.backup.knowngood"), #selector(restoreKnownGood))
-        _ = add(menu, tr("menu.backup.snapshot"), #selector(snapshotList))
-        _ = add(menu, tr("menu.backup.now"), #selector(backupNow))
-        _ = add(menu, tr("menu.backup.state"), #selector(exportState))
-        _ = add(menu, tr("menu.backup.import"), #selector(importState))
+        // "Backup" submenu: every backup action in one grouped block
+        // (design 11.12., Marcel) — a separator-delimited item in the main
+        // menu that opens like "Protokoll anzeigen". Inside: the
+        // Autosnapshots toggle, the snapshot actions, state export/import,
+        // the backup log, and finally the one-click restore of the last
+        // healthy snapshot ("Zuletzt bekannt gut").
+        let backupItem = NSMenuItem(title: tr("menu.backup.title"), action: nil, keyEquivalent: "")
+        let backupMenu = NSMenu(title: tr("menu.backup.title"))
+        autosnapItem = add(backupMenu, tr("menu.backup.autosnap"), #selector(toggleAutoSnapshots))
+        backupMenu.addItem(.separator())
+        _ = add(backupMenu, tr("menu.backup.snapshot"), #selector(snapshotList))
+        _ = add(backupMenu, tr("menu.backup.now"), #selector(backupNow))
+        _ = add(backupMenu, tr("menu.backup.state"), #selector(exportState))
+        _ = add(backupMenu, tr("menu.backup.import"), #selector(importState))
         // "Backup-Log" submenu: show and clear the backup log, mirroring the
         // server-log submenu above.
         let backupLogItem = NSMenuItem(title: tr("menu.backup.log"), action: nil, keyEquivalent: "")
@@ -1087,7 +1229,13 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         clearBackupLogItem.target = self
         backupLogMenu.addItem(clearBackupLogItem)
         backupLogItem.submenu = backupLogMenu
-        menu.addItem(backupLogItem)
+        backupMenu.addItem(backupLogItem)
+        backupMenu.addItem(.separator())
+        backupKnownGoodItem = add(backupMenu, tr("menu.backup.knowngood"), #selector(restoreKnownGood))
+        backupItem.submenu = backupMenu
+        menu.addItem(.separator())
+        menu.addItem(backupItem)
+        menu.addItem(.separator())
         _ = add(menu, tr("menu.download"), #selector(downloadModel))
         _ = add(menu, tr("menu.settings"), #selector(configure))
         versionItem = add(menu, tr("menu.version"), #selector(chooseSplashVersion))
@@ -1097,7 +1245,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Launch-time auto-repair: a selection that no longer resolves falls
         // back to the bundled standard, and a LaunchAgent still pointing at a
         // gone executable is re-pointed — before the first status read.
-        repairVersionSelectionIfBroken()
+        // External-agent mode manages its own agent, so no auto-repair.
+        if !settings.agentReadOnly {
+            repairVersionSelectionIfBroken()
+        }
         refresh()
         refreshSplashVersion()
         timer = Timer.scheduledTimer(withTimeInterval: settings.refreshInterval, repeats: true) { [weak self] _ in
@@ -1121,10 +1272,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Periodic backup work (24 hourly + 7 daily snapshots). Cheap no-op
         // when nothing is due; does its real work on the backup queue.
         BackupManager.shared.tick()
-        // Keep the "last known good" menu label current.
-        if let item = backupKnownGoodItem {
-            item.title = BackupManager.shared.knownGoodMenuTitle()
-        }
+        // Keep the backup menu labels current: the "Autosnapshots" toggle
+        // (checkmark + age of the last automatic snapshot) and the
+        // "last known good" anchor age.
+        updateBackupMenuItems()
         // Reconcile the on-disk state with the stored launch-at-login
         // preference: build.sh or another tool may have created or changed
         // the files although the user turned the feature off.
@@ -1139,7 +1290,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if !self.settings.launchAtLogin {
                 self.applyLaunchAtLogin(false)
             }
-            self.syncAgentRunAtLogin(self.settings.launchAtLogin)
+            // External-agent mode: never touch the server agent's plist.
+            if !self.settings.agentReadOnly {
+                self.syncAgentRunAtLogin(self.settings.launchAtLogin)
+            }
         }
         let currentSettings = settings
         let serviceTarget = target
@@ -1158,18 +1312,11 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 let healthURL = (healthComponents?.url ?? currentSettings.serverURL)
                     .appendingPathComponent("v1")
                     .appendingPathComponent("models")
-                var probeArguments = ["-s", "-m", shellQuote(String(currentSettings.requestTimeout))]
-                probeArguments += self.apiKeyHeaderArguments(currentSettings.apiKey)
-                probeArguments += ["-o", "/dev/null", "-w", shellQuote("%{http_code}"), shellQuote(healthURL.absoluteString)]
-                let code = sh("curl " + probeArguments.joined(separator: " "))
+                let probe = httpProbe(healthURL, authKey: currentSettings.apiKey, timeout: currentSettings.requestTimeout)
                 let child = sh("pgrep -P \(shellQuote(pid)) | head -1")
                 memoryGB = footprintGB(child.isEmpty ? pid : child)
-                model = self.currentModel(
-                    healthURL,
-                    timeout: currentSettings.requestTimeout,
-                    apiKey: currentSettings.apiKey
-                )
-                if code == "200" {
+                if probe.code == 200 {
+                    model = self.modelLabel(fromModelsJSON: probe.body)
                     state = memoryGB < currentSettings.idleThresholdGB ? .idle : .running
                 } else {
                     state = .loading
@@ -1179,23 +1326,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    /// curl arguments that add the `x-api-key` header for a configured key,
-    /// so a server started with `--api-key` accepts the request. An empty key
-    /// leaves the request unauthenticated.
-    private func apiKeyHeaderArguments(_ apiKey: String) -> [String] {
-        apiKey.isEmpty ? [] : ["-H", shellQuote("x-api-key: \(apiKey)")]
-    }
-
-    /// Liest das gerade geladene Modell vom Server (z. B. "mlx-community/Qwen3.8-27B-4bit")
-    /// und hält die Menüzeile mit einer Kürzung auf 34 Zeichen schmal.
-    /// Ein konfigurierter API-Key wird als `x-api-key`-Header mitgegeben, damit
-    /// ein mit `--api-key` gestarteter Server die Anfrage beantwortet.
-    func currentModel(_ url: URL, timeout: TimeInterval, apiKey: String = "") -> String {
-        var arguments = ["-s", "-m", shellQuote(String(timeout))]
-        arguments += apiKeyHeaderArguments(apiKey)
-        arguments.append(shellQuote(url.absoluteString))
-        let raw = sh("curl " + arguments.joined(separator: " "))
-        guard let data = raw.data(using: .utf8),
+    /// Parsed das gerade geladene Modell aus dem /v1/models-Body (z. B.
+    /// "unsloth/Qwen4-35B-A3B-GGUF") und haelt die Menuezeile mit einer
+    /// Kuerzung auf 34 Zeichen schmal. Der Transport laeuft ueber httpProbe
+    /// (URLSession, Header im Code — kein Key in der Kommandozeile).
+    func modelLabel(fromModelsJSON body: String) -> String {
+        guard let data = body.data(using: .utf8),
               let object = try? JSONSerialization.jsonObject(with: data),
               let dict = object as? [String: Any] else { return "" }
         if let entries = dict["data"] as? [[String: Any]] {
@@ -1221,6 +1357,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func apply(_ state: ServerState, _ memoryGB: Double, _ model: String = "") {
+        evaluateWatchdog(state)
         let color: NSColor
         switch state {
         case .running:
@@ -1234,7 +1371,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             statusLine.title = tr("status.loading")
         case .stopped:
             color = .systemGray
-            statusLine.title = tr("status.stopped")
+            statusLine.title = watchdogGaveUp
+                ? tr("status.watchdog.gaveup")
+                : tr("status.stopped")
         }
         memLine.title = state == .stopped
             ? tr("status.memfree")
@@ -1277,6 +1416,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc func start() {
+        // A manual start clears the stop intent and the watchdog's give-up
+        // state; the pause window covers the brief start-up.
+        userInitiatedStop = false
+        watchdogGaveUp = false
+        watchdogAttempts = []
+        pauseWatchdog()
         DispatchQueue.global().async {
             // Bootstrap the agent when it is not loaded, then kick the job
             // when no process is running: with a RunAtLoad=false agent the
@@ -1294,23 +1439,116 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc func stop() {
+        // The user asked for the server to stay down: the watchdog must not
+        // resurrect it. (Cleared again by a manual start.)
+        userInitiatedStop = true
+        pauseWatchdog()
         DispatchQueue.global().async {
-            sh("launchctl kill SIGTERM \(shellQuote(self.target))")
+            // bootout unloads the job entirely — with a KeepAlive agent
+            // launchd would otherwise respawn the process right after a
+            // plain SIGTERM, making "Stop" look dead. If a process somehow
+            // survives (job in an odd state bootout cannot touch), fall back
+            // to the plain kill. Control, not a plist write — also fine in
+            // "external agent" mode. Start re-bootstraps, so this stays
+            // reversible from the menu.
+            sh("launchctl bootout \(shellQuote(self.target))")
+            if self.servicePID(self.target) != nil {
+                sh("launchctl kill SIGTERM \(shellQuote(self.target))")
+            }
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.refresh() }
         }
     }
 
     @objc func restart() {
+        pauseWatchdog()
         DispatchQueue.global().async {
-            if self.isLoaded() {
-                sh("launchctl kickstart -k \(shellQuote(self.target))")
-            } else {
-                sh("launchctl bootstrap gui/\(self.uid) \(shellQuote(expandedPath(self.settings.agentPlistPath)))")
-                if self.servicePID(self.target) == nil {
-                    sh("launchctl kickstart \(shellQuote(self.target))")
-                }
-            }
+            self.bringServiceUp()
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.refresh() }
+        }
+    }
+
+    /// Brings the splash service up: ALWAYS reloads the LaunchAgent definition
+    /// (bootout when loaded, then bootstrap) and kickstarts the job when no
+    /// process is running. A plain `kickstart -k` on a loaded job restarts the
+    /// CACHED definition — launchd never re-reads the plist on kickstart, so
+    /// after a plist change without a real unload (e.g. "apply later" in the
+    /// settings) it would silently bring back the old arguments/environment.
+    /// Shared by the manual restart and the crash watchdog so both use one
+    /// launchctl sequence. Runs on a background thread (it shells out to
+    /// launchctl and may wait for a running server to shut down).
+    func bringServiceUp() {
+        if isLoaded() {
+            sh("launchctl bootout \(shellQuote(target))")
+            // Bootout can return while a process is still winding down; wait
+            // until the job is really gone, else the bootstrap below fails
+            // with a duplicate service name and the stale definition stays.
+            let deadline = Date().addingTimeInterval(30)
+            while isLoaded() && Date() < deadline {
+                Thread.sleep(forTimeInterval: 0.5)
+            }
+        }
+        sh("launchctl bootstrap gui/\(uid) \(shellQuote(expandedPath(settings.agentPlistPath)))")
+        if servicePID(target) == nil {
+            sh("launchctl kickstart \(shellQuote(target))")
+        }
+    }
+
+    /// Holds the crash watchdog off for a short window while an app-driven
+    /// service action (stop/start/restart/settings-apply) is in flight, so the
+    /// transient "stopped" state during a kill-and-start is not mistaken for a
+    /// crash. Call on the main thread.
+    private func pauseWatchdog(_ seconds: TimeInterval = 20) {
+        watchdogPausedUntil = Date().addingTimeInterval(seconds)
+    }
+
+    /// Crash watchdog (managed mode only), driven from apply() on the main
+    /// thread with the freshly probed state. Detects an UNEXPECTED death — was
+    /// running/idle, now stopped, and not a user stop, not an app-driven
+    /// change, not inside a pause window — and restarts the service with a
+    /// backoff: at most 3 attempts per 5 minutes, then it gives up (the menu
+    /// shows the manual-start hint) so a hard failure such as a model that
+    /// OOMs on every load cannot loop. Every attempt is logged to the backup
+    /// log. In "external agent" mode the user owns the lifecycle, so the
+    /// watchdog stays out entirely.
+    private func evaluateWatchdog(_ newState: ServerState) {
+        let previous = lastProbeState
+        lastProbeState = newState
+
+        // Server is alive: clear the give-up hint. A stable run also ages the
+        // restart budget out of the 5-minute window on its own.
+        if newState == .running || newState == .idle {
+            if watchdogGaveUp {
+                watchdogGaveUp = false
+                BackupManager.shared.appendLog("watchdog: server is back up")
+            }
+            return
+        }
+
+        guard !settings.agentReadOnly else { return }
+        guard !isUpdatingSplash, !userInitiatedStop else { return }
+        guard Date() >= watchdogPausedUntil else { return }
+        // Only an unexpected death: previously a pid existed (running, idle
+        // between requests, or mid model-load) and now the job has none. A
+        // crash during the model load must be caught too — with the old
+        // running/idle-only gate the app sat on an orange dot forever while
+        // the server was actually dead.
+        guard let prevState = previous,
+              prevState == .running || prevState == .idle || prevState == .loading,
+              newState == .stopped else { return }
+
+        let now = Date()
+        watchdogAttempts.removeAll { now.timeIntervalSince($0) > 300 }
+        guard watchdogAttempts.count < 3 else {
+            watchdogGaveUp = true
+            BackupManager.shared.appendLog(
+                "watchdog: gave up after 3 restart attempts in 5 min — manual start required")
+            return
+        }
+        watchdogAttempts.append(now)
+        BackupManager.shared.appendLog(
+            "watchdog: server died unexpectedly — restart attempt \(watchdogAttempts.count)/3")
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            self?.bringServiceUp()
         }
     }
 
@@ -1365,6 +1603,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let allowedHostField = NSTextField(string: settings.allowedHost)
         let launchAtLoginField = NSButton(checkboxWithTitle: tr("settings.field.launchatlogin"), target: nil, action: nil)
         launchAtLoginField.state = settings.launchAtLogin ? .on : .off
+        let agentReadOnlyField = NSButton(checkboxWithTitle: tr("settings.field.agentreadonly"), target: nil, action: nil)
+        agentReadOnlyField.state = settings.agentReadOnly ? .on : .off
         compatibleModelField.isEditable = false
         compatibleModelsField = compatibleModelField
         customModelIDField = customModelField
@@ -1381,6 +1621,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         let fields: [(String, NSView)] = [
             ("", launchAtLoginField),
+            ("", agentReadOnlyField),
             (tr("settings.field.url"), urlField),
             (tr("settings.field.compatible", currentSplashVersion), compatibleModelField),
             (tr("settings.field.custom"), customModelField),
@@ -1428,6 +1669,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let requestedAllowedHost = allowedHostField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         let additionalModelsPath = additionalPathField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         let requestedLaunchAtLogin = launchAtLoginField.state == .on
+        let requestedAgentReadOnly = agentReadOnlyField.state == .on
         let modelCacheDirectory = modelCacheField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let serverURL = validatedServerURL(serverText),
               requestedModel.isEmpty || validatedModelID(requestedModel),
@@ -1447,6 +1689,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         var updated = settings
         let currentLaunchAtLogin = settings.launchAtLogin
         updated.launchAtLogin = requestedLaunchAtLogin
+        updated.agentReadOnly = requestedAgentReadOnly
         let oldDefaultPlist = NSHomeDirectory() + "/Library/LaunchAgents/\(settings.launchdLabel).plist"
         updated.launchdLabel = agentLabelField.stringValue
         updated.agentPlistPath = plistField.stringValue
@@ -1476,13 +1719,27 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let modelChanged = !requestedModel.isEmpty && requestedModel != currentAgentModel
         let currentAgentContext = contextSize(in: agentArguments) ?? .auto
         let contextChanged = requestedContext != currentAgentContext
-        let apiKeyChanged = requestedAPIKey != (argumentValue("--api-key", in: agentArguments) ?? "")
+        // The API key travels in the plist's EnvironmentVariables on Splash
+        // 1.8.0+ and as a --api-key flag on older versions — compare against
+        // whichever form the selected version uses.
+        let agentEnvironment = readAgentPlist(at: updated.agentPlistPath)?["EnvironmentVariables"] as? [String: Any] ?? [:]
+        let plistAPIKey = splashVersionTakesEnvAPIKey(updated.selectedVersion)
+            ? (agentEnvironment["SPLASH_API_KEY"] as? String ?? "")
+            : (argumentValue("--api-key", in: agentArguments) ?? "")
+        let apiKeyChanged = requestedAPIKey != plistAPIKey
         let allowedHostChanged = requestedAllowedHost != (argumentValue("--allowed-host", in: agentArguments) ?? "")
         // The cache directory lives in the plist's EnvironmentVariables (HF_HUB_CACHE).
-        let agentEnvironment = readAgentPlist(at: updated.agentPlistPath)?["EnvironmentVariables"] as? [String: Any] ?? [:]
         let modelCacheChanged = agentEnvironment["HF_HUB_CACHE"] as? String != expandedPath(updated.modelCacheDirectory)
 
-        if serverUrlChanged || modelChanged || contextChanged || apiKeyChanged || allowedHostChanged || modelCacheChanged {
+        // External-agent mode never writes the plist, so the whole
+        // apply-arguments/restart block is skipped; the settings themselves
+        // are still saved below.
+        if !updated.agentReadOnly,
+           serverUrlChanged || modelChanged || contextChanged || apiKeyChanged || allowedHostChanged || modelCacheChanged {
+            // 60 s, not the default 20: a loaded 20+ GB model can take tens of
+            // seconds to shut down, and the watchdog must not see the teardown
+            // as a crash (and with the .loading gate it would).
+            pauseWatchdog(60)
             guard isValidServerUrl(serverURL, apiKey: requestedAPIKey) else {
                 showSettingsError(tr("settings.error.agent"))
                 return
@@ -1537,7 +1794,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // same toggle, so the executable never starts at login on its own.
         if requestedLaunchAtLogin != currentLaunchAtLogin {
             applyLaunchAtLogin(requestedLaunchAtLogin)
-            syncAgentRunAtLogin(requestedLaunchAtLogin)
+            // External-agent mode: don't touch the server agent's RunAtLoad.
+            if !updated.agentReadOnly {
+                syncAgentRunAtLogin(requestedLaunchAtLogin)
+            }
         }
         refresh()
     }
@@ -1773,7 +2033,26 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         // Optional serve arguments: written only when the user entered a
         // value, removed entirely when the field is empty.
-        upsertServeArgument("--api-key", updatedSettings.apiKey, into: &arguments)
+        // API key: Splash 1.8.0+ takes it from the SPLASH_API_KEY environment
+        // variable (invisible in ps) instead of the --api-key command-line
+        // flag; whichever form is NOT in use is removed so a previous
+        // configuration leaves no trace.
+        if splashVersionTakesEnvAPIKey(updatedSettings.selectedVersion) {
+            var keyEnvironment = plist["EnvironmentVariables"] as? [String: String] ?? [:]
+            if updatedSettings.apiKey.isEmpty {
+                keyEnvironment.removeValue(forKey: "SPLASH_API_KEY")
+            } else {
+                keyEnvironment["SPLASH_API_KEY"] = updatedSettings.apiKey
+            }
+            plist["EnvironmentVariables"] = keyEnvironment
+            removeServeArgument("--api-key", from: &arguments)
+        } else {
+            upsertServeArgument("--api-key", updatedSettings.apiKey, into: &arguments)
+            if var keyEnvironment = plist["EnvironmentVariables"] as? [String: String] {
+                keyEnvironment.removeValue(forKey: "SPLASH_API_KEY")
+                plist["EnvironmentVariables"] = keyEnvironment
+            }
+        }
         upsertServeArgument("--allowed-host", updatedSettings.allowedHost, into: &arguments)
 
         plist["Label"] = updatedSettings.launchdLabel
@@ -1968,6 +2247,16 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc func chooseSplashVersion() {
+        // External-agent (read-only) mode never writes the plist — and a
+        // version switch re-points the LaunchAgent's executable there. Block
+        // it with an explanation instead of switching (or silently failing).
+        if settings.agentReadOnly {
+            let alert = NSAlert()
+            alert.messageText = tr("version.readonly.title")
+            alert.informativeText = tr("version.readonly.detail")
+            runClosableAlert(alert)
+            return
+        }
         isUpdatingSplash = true
         statusLine.title = tr("status.searchingreleases")
         versionItem.isEnabled = false
@@ -2455,6 +2744,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var backupCancelButton: NSButton?
     private var backupCloseButton: NSButton?
     private var backupProgressPoller: Timer?
+    private var autosnapItem: NSMenuItem?
     private var backupKnownGoodItem: NSMenuItem?
 
     func modelBackupsDirectory() -> URL {
@@ -2683,6 +2973,50 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
             self.backupCancelButton?.isHidden = true
             self.backupCloseButton?.isHidden = false
+        }
+    }
+
+    /// Refreshes the backup menu items inside the "Backup" submenu: the
+    /// "Autosnapshots" toggle (checkmark = on, plus the age of the last
+    /// automatic snapshot) and the "last known good" restore label (anchor
+    /// age). Runs on the main thread from refresh(); reads a copy of the
+    /// manager state, so a concurrent backup-queue write can only make a
+    /// label one tick stale.
+    private func updateBackupMenuItems() {
+        let manager = BackupManager.shared
+        autosnapItem?.state = manager.autoSnapshotsEnabled ? .on : .off
+        autosnapItem?.title = manager.autosnapMenuTitle()
+        backupKnownGoodItem?.title = manager.knownGoodMenuTitle()
+    }
+
+    /// Toggles the periodic automatic snapshots on/off (menu "Autosnapshots",
+    /// checkmark = on; default off — the feature is opt-in). Turning it off
+    /// only stops future snapshots; existing ones and the anchor stay
+    /// restorable. The first activation runs the self-test in the background
+    /// (the menu item stays disabled while it works) and alerts on failure,
+    /// mirroring the former first-launch behaviour; the feature stays on
+    /// either way.
+    @objc func toggleAutoSnapshots() {
+        let manager = BackupManager.shared
+        let turningOn = !manager.autoSnapshotsEnabled
+        if turningOn, !manager.isConfigured {
+            autosnapItem?.isEnabled = false
+            DispatchQueue.global(qos: .utility).async { [weak self] in
+                let passed = manager.setAutoSnapshots(true)
+                DispatchQueue.main.async {
+                    self?.autosnapItem?.isEnabled = true
+                    self?.updateBackupMenuItems()
+                    if passed == false {
+                        let alert = NSAlert()
+                        alert.messageText = tr("setup.backup.title")
+                        alert.informativeText = tr("setup.backup.fail")
+                        self?.runClosableAlert(alert)
+                    }
+                }
+            }
+        } else {
+            manager.setAutoSnapshots(turningOn)
+            updateBackupMenuItems()
         }
     }
 

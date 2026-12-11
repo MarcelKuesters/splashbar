@@ -38,7 +38,8 @@ There are 15 settings in 6 groups.
 | Setting | Default | What it does |
 |---|---|---|
 | **LaunchAgent label** | `local.llm.splash` | The launchd service name — the address used for start/stop/status. Changing it requires the old plist to be removed first (otherwise the save is rejected) |
-| **LaunchAgent plist** | `~/Library/LaunchAgents/local.llm.splash.plist` | The file that defines how `splash serve` is started — the only piece that survives reboots. SplashBar **rewrites** this file on every save. Its `RunAtLoad` key follows the **Launch at login** toggle (group 1): **on** → the server starts at every login together with the app; **off** → the executable no longer auto-starts, and the menu's **Start** is the only way to launch it |
+| **LaunchAgent plist** | `~/Library/LaunchAgents/local.llm.splash.plist` | The file that defines how `splash serve` is started — the only piece that survives reboots. SplashBar **rewrites** this file on every save — *except in **External agent — read-only** mode* (next row). Its `RunAtLoad` key follows the **Launch at login** toggle (group 1): **on** → the server starts at every login together with the app; **off** → the executable no longer auto-starts, and the menu's **Start** is the only way to launch it |
+| **External agent — read-only** | off | For when the LaunchAgent should *not* be managed by SplashBar (e.g. your own wrapper script with `KeepAlive`, or a tailnet-wide `--host`). **On:** SplashBar **never writes** the plist — no `RunAtLoad` sync, no serve-argument/`KeepAlive` enforcement on save, no auto-repair. It reads the agent (status) and starts/stops it via `launchctl`; you maintain it. The crash watchdog is **off** in this mode. **Off** (default): SplashBar manages the agent as above. |
 | **Log path** | `~/Library/Logs/Splash/splash.log` | Where launchd writes the server's stdout/stderr (`StandardOutPath`/`StandardErrorPath`). "Open log" in the menu opens this file |
 
 In addition, the **version selector** in the menu (a menu entry, not a
@@ -52,6 +53,14 @@ the standard) and run straight from the bundle — no download, works offline.
 versions you download yourself (newer releases or older ones for testing). The
 selection is stored with the settings but changes the LaunchAgent's executable
 path directly — it never needs a "Save".
+
+**Crash watchdog (managed mode only):** if the server dies unexpectedly
+(running → stopped, without you pressing **Stop**), SplashBar restarts it
+via `launchctl` — with a backoff (at most 3 attempts per 5 minutes, then
+it shows "Splash crashed — restart failed") so a hard failure (e.g. a
+model that OOMs on every load) cannot loop. Every attempt is logged to the
+backup log. In **External agent — read-only** mode the watchdog is off
+(you own the lifecycle).
 
 ## 4. Model & context — "what does the server load?"
 
@@ -105,12 +114,14 @@ downloaded again. See **Backups** below for the offline way back.
 
 | Setting | Default | What it does |
 |---|---|---|
-| **API key** | none | Written as `--api-key` into the plist and sent as an `x-api-key` header on every health check and model probe, so a server started with a key still reads as green instead of "unreachable" |
+| **API key** | none | Written into the plist for Splash **1.8.0+** as the `SPLASH_API_KEY` environment variable (not readable via `ps`), on older versions as an `--api-key` flag; sent as an `x-api-key` header on every health check and model probe, so a server started with a key still reads as green instead of "unreachable". **Secure storage:** the key lives encrypted in the Keychain, never in the plaintext settings file; older installs migrate automatically on first start. Status probes run over URLSession with the header set in code — the key never appears in a process command line and cannot be read via `ps` |
 | **Allowed host** | none | Written as `--allowed-host`; the server only accepts requests from this host (useful when the port is not bound to loopback). An empty value removes the flag |
 
-Both fields are plain text and are stored in the plist in clear text — fine
-for a loopback-only server, but do not point a keyed server at the network
-with a key you care about.
+Both fields are stored in the plist in plain text — fine for a
+loopback-only server, but do not point a keyed server at the network
+with a key you care about. **Exception:** the API key itself lives
+encrypted in the Keychain; only the `--api-key` reference in the plist
+is plain text (see above).
 
 ## 6. Monitoring — "what does the dot color mean?"
 
@@ -166,14 +177,18 @@ snapshots of the data volume via `tmutil`/`diskutil`/`mount_apfs`
 (copy-on-write: fast, no extra disk space), plus a TAR export for the
 worst case.
 
+- **Opt-in:** automatic snapshots are off by default; the **Automatic
+  snapshots** item in the **Backup** submenu (checkmark = on) turns them
+  on and off. Switching off only stops future snapshots — existing ones
+  and the anchor stay restorable.
 - **Rhythm:** roughly hourly, plus a daily anchor. The last 24 hourly and
-  7 daily snapshots are kept. On first launch the app runs a self-test
+  7 daily snapshots are kept. The first activation runs a self-test
   (create, mount, check, delete); Time Machine itself is irrelevant.
 - **Protected paths:** `~/.hermes`, `~/.splashbar`,
   `~/Library/Application Support/splash` and the model cache.
 - **Last known good:** the anchor that last passed the health checks
-  (gateway `running`, Splash server answering). The menu entry restores
-  exactly that state.
+  (gateway `running`, Splash server answering). The menu entry of the same
+  name (last item in the Backup submenu) restores exactly that state.
 - **Restore flow (two-phase):** phase 1 copies from the mounted snapshot
   into a staging directory while the system keeps running (no race with
   live writers like the Hermes desktop app). Phase 2: stop services →
@@ -186,8 +201,8 @@ worst case.
   SplashBar. After every app update macOS must re-confirm the grant; the
   error dialog explains the steps (System Settings → Privacy & Security →
   Full Disk Access → SplashBar off/on → restart the app).
-- **Self-test:** on first launch (create/mount/check/delete a snapshot)
-  and via CLI. Only available on real APFS.
+- **Self-test:** on the first activation of the toggle (create/mount/
+  check/delete a snapshot) and via CLI. Only available on real APFS.
 - **Export state …:** TAR export of all paths into `~/SplashBar-Backups/`
   (model cache optional) — the level for disk failure and transport that
   snapshots do not cover.

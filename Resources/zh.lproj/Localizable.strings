@@ -47,6 +47,7 @@
 "settings.field.context" = "上下文大小（--max-context）";
 "settings.field.idle" = "空闲阈值（GB）";
 "settings.field.launchatlogin" = "登录时启动";
+"settings.field.agentreadonly" = "外部代理程式 — 只读（永不修改 plist）";
 "settings.field.log" = "日志路径";
 "settings.field.other" = "✕ 不兼容/未验证";
 "settings.field.plist" = "LaunchAgent Plist";
@@ -70,6 +71,9 @@
 "status.running" = "Splash 运行中 · %1$@";
 "status.searchingreleases" = "正在搜索可用的Splash版本…";
 "status.stopped" = "Splash 已停止";
+"status.watchdog.gaveup" = "Splash 崩溃 — 重启失败";
+"version.readonly.title" = "版本切换已禁用";
+"version.readonly.detail" = "在“外部代理 — 只读”模式下，SplashBar 绝不会写入你的 LaunchAgent plist——而版本切换会重写它。请在设置中切换到“标准”以管理 Splash 版本。";
 "status.version" = "Splash：%1$@";
 "status.versionchecking" = "正在检查Splash版本…";
 "validate.badplist" = "给定的 LaunchAgent Plist 不会启动 Splash 服务器，未被修改。";
@@ -195,6 +199,8 @@
 // MARK: - Hermes backup (APFS snapshots)
 //--------------------------------------------------
 // Snapshot-based state restore for Hermes/Splash/ SplashBar.
+"menu.backup.title" = "备份 – SplashBar, Hermes, LLM";
+"menu.backup.autosnap" = "自动快照";
 "menu.backup.knowngood" = "上次正常状态";
 "menu.backup.snapshot" = "快照…";
 "menu.backup.now" = "立即创建快照";

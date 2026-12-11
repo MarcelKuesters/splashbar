@@ -37,7 +37,7 @@ auf Sekunden, damit aus einem Vorfall kaum Produktionsausfall wird.
 Falls der Hermes-Agent mal *komplett* hinüber sein sollte: Splash läuft
 weiter und der **Notfall-Chat im Browser** übernimmt — damit lässt sich
 sogar der Agent mit seiner eigenen Hilfe reparieren. Zusammen ergibt das
-einen soliden lokalen Agenten, der mit Qwen 3.8 27B tägliche Aufgaben nicht
+einen soliden lokalen Agenten, der mit Qwen4-35B-A3B tägliche Aufgaben nicht
 mehr dümmer erledigt als nötig. :-)
 
 ## Was sie leistet
@@ -53,6 +53,10 @@ mehr dümmer erledigt als nötig. :-)
 - Liest den echten Speicherbezug über `footprint(1)` — das Modell liegt in
   GPU/phys_footprint, nicht in der RSS
 - Starten / Stoppen (freit RAM + VRAM) / Neu starten, ohne das Terminal zu öffnen
+- **Crash-Watchdog** startet den Server bei unerwartem Absturz selbst neu
+  (Backoff gegen Crash-Schleifen); zwei LaunchAgent-Modi: SplashBar verwaltet
+  den Agenten (Standard) oder **„Eigener Agent — nur lesen"**, wenn du ihn
+  selbst pflegst und sie nie in deine plist schreiben soll
 - Öffnet die Chat-Oberfläche unter `http://127.0.0.1:8080` sowie das Server-Protokoll
 - Lädt Modelle aus Hugging Face mit Live-Fortschritt und SHA-256-Prüfung —
   jeder Download holt das komplette Paket (das GGUF, seinen Vision-Projector
@@ -100,12 +104,13 @@ Speicherbezug, dem Versionswechsel und der Modell-Sicherung bevorzugst.
 ## Voraussetzungen
 
 - macOS 26.4+ (entspricht der Splash-Engine)
-- [Splash](https://github.com/incoai/splash) installiert und als launchd-Dienst
-  `local.llm.splash` laufend, Chat-Seite auf Port 8080 — oder wähle eines der
-  stabilen GitHub-Releases im Versionsmenü; SplashBar verwaltet dann eine
-  eigene Kopie in `~/.splashbar/splash-versions`. Ist eine Version mit der App
-  gebündelt, ist sie die Standard-Version und läuft direkt aus dem Bundle —
-  dann braucht es weder eine Vor-Installation noch einen Download noch Netzwerk
+- [Splash](https://github.com/incoai/splash) — **SplashBar bringt Splash 1.8.0
+  gebündelt mit**: die gebündelte Version ist die Standard-Version und läuft
+  direkt aus dem App-Bundle — weder Vor-Installation noch Download noch
+  Netzwerk nötig. Alternativ zeige sie auf ein bereits installiertes und als
+  launchd-Dienst `local.llm.splash` laufendes Splash, oder wähle stabile
+  GitHub-Releases im Versionsmenü — SplashBar verwaltet diese Kopien in
+  `~/.splashbar/splash-versions`, ohne deinen PATH anzufassen
 - Das `footprint`-Werkzeug aus Apples `dev-tools`-Paket (für die
   Speicheranzeige; ohne es funktioniert die App, zeigt nur keine Zahl)
 
@@ -137,7 +142,7 @@ angewendet wird und wie „Speichern" auf den LaunchAgent durchwirkt.
 | Idle-Speicher-Grenze | 3 GB |
 | Splash-Modell-ID | Aus dem LaunchAgent gelesen; leer, bis konfiguriert |
 | Kontextgröße (--max-context) | Auto — das Argument wird weggelassen |
-| API-Schlüssel (--api-key) | Keiner — das Argument wird weggelassen |
+| API-Schlüssel | Keiner — reist als `SPLASH_API_KEY` (Splash 1.8.0+) oder `--api-key`, gespeichert im Schlüsselbund |
 | Erlaubter Host (--allowed-host) | Keiner — das Argument wird weggelassen |
 | Zusätzlicher Modell-Suchordner | Keiner |
 | Modell-Cache-Ordner | `~/.cache/huggingface/hub` (Hugging-Face-Standard) |
@@ -158,8 +163,13 @@ das native Fenster des Modells beibehalten, soweit der Speicher reicht, und
 wird gar nicht in den LaunchAgent geschrieben.
 
 API-Schlüssel und erlaubter Host sind optional. Sind sie gesetzt, werden sie
-als `--api-key` und `--allowed-host` in den Splash-LaunchAgent geschrieben;
-leer bleiben die Argumente vollständig weggelassen.
+in den Splash-LaunchAgent geschrieben — bei Splash **ab 1.8.0** reist der
+Schlüssel als Umgebungsvariable `SPLASH_API_KEY` (für `ps` unsichtbar), bei
+älteren Versionen als `--api-key`-Flag; leer wird nichts geschrieben. Der
+Schlüssel selbst liegt verschlüsselt im macOS-Schlüsselbund (nicht in der
+Klartext-Einstellungsdatei) und wird app-intern als HTTP-Header gesetzt —
+er erscheint nie in einer Kommandozeile, wo andere Prozesse ihn per `ps`
+lesen könnten.
 
 Die Modell-Liste durchsucht den von Splash genutzten Hugging-Face-Cache
 (`HF_HUB_CACHE`, `HF_HOME/hub` oder `~/.cache/huggingface/hub`) sowie
@@ -167,15 +177,15 @@ LM-Studios Modell-Ordner `~/.lmstudio/models`. Einen zusätzlichen Ordner kannst
 in den Einstellungen eingeben oder im Ordner-Picker mit **Durchsuchen …**
 wählen; die Modell-Listen werden danach sofort neu gescannt. Der Ordner wird
 neben den Standardorten durchsucht. Gefundene Modelle werden nach
-Repository-ID aufgelistet. Die Auswahl hat separate Listen mit Überschrift
-der installierten Splash-Version: kompatible Modelle stehen oben,
-inkompatible und ungeprüfte Modelle unten. Ältere `*-Splash`-Pakete gelten
-bis Splash 1.3.0 als kompatibel und ab Splash 1.3.1 als inkompatibel.
-Weitere gefundene Repositories gelten als ungeprüft, außer sie sind eine der
-eingebauten Modell-Vorschläge. Ein gefundener lokaler Ordner garantiert
-nicht von allein, dass das Splash der installierten Version das Modellformat
-unterstützt. Ein separates editierbares Feld akzeptiert eine eigene
-Repository-ID.
+Repository-ID aufgelistet. Die Auswahl ist eine Liste mit Überschrift
+der installierten Splash-Version: jedes auf diesem Mac gefundene Modell
+erscheint darin, und die Kompatibilitäts-Aussage steht am jeweiligen
+Eintrag — ältere `*-Splash`-Pakete gelten z. B. ab Splash 1.3.1 als
+inkompatibel, weitere gefundene Repositories als ungeprüft (außer sie sind
+eine der eingebauten Modell-Vorschläge). Ein gefundener lokaler Ordner
+garantiert nicht von allein, dass das Splash der installierten Version das
+Modellformat unterstützt. Ein separates editierbares Feld akzeptiert eine
+eigene Repository-ID.
 
 Die Einstellung **Modell-Cache-Ordner** steuert, wo die Modell-Dateien
 tatsächlich liegen: Sie wird als `HF_HUB_CACHE` in den Splash-LaunchAgent
@@ -217,29 +227,39 @@ Modellen auf der Platte — per APFS-Snapshot (Copy-on-Write: schnell,
 kostet keinen zusätzlichen Speicherplatz) und per TAR-Archiv für den
 toten-Fall.
 
-**Automatische Snapshots:** Alle ~Stunde legt SplashBar einen lokalen
-Snapshot des Datenvolumens an, zusätzlich täglich einen Anker. Gespeichert
-werden die letzten 24 stündlichen und 7 täglichen Snapshots. Beim ersten
-Start führt die App einen Selbsttest durch (Snapshot anlegen, mounten,
-prüfen, löschen); schlägt er fehl — z. B. in einer VM ohne echtes APFS —
-erhältst du einen Hinweis und kannst die Details im **Backup-Log** sehen.
+**Automatische Snapshots (opt-in):** Standardmäßig ist die automatische
+Sicherung **aus**. Über den Menüpunkt **Autosnapshots** im Untermenü
+**Backup** (Häkchen = an) schaltest du sie ein; die App legt dann alle
+~Stunde einen lokalen Snapshot des Datenvolumens an, zusätzlich täglich
+einen Anker. Gespeichert werden die letzten 24 stündlichen und 7 täglichen
+Snapshots. Beim ersten Einschalten führt die App einen Selbsttest durch
+(Snapshot anlegen, mounten, prüfen, löschen); schlägt er fehl — z. B. in
+einer VM ohne echtes APFS — erhältst du einen Hinweis und kannst die
+Details im **Backup-Log** sehen. Ausgeschaltet stoppt sie nur zukünftige
+Snapshots — bestehende bleiben wiederherstellbar.
 
 **Was geschützt ist:** `~/.hermes`, `~/.splashbar`,
 `~/Library/Application Support/splash` und der Modell-Cache
 (`~/.cache/huggingface`, standardmäßig). Zusammen das komplette Setup von
 Hermes und Splash inklusive der heruntergeladenen Modelle.
 
-**Menü:**
+**Menü:** Alle Backup-Aktionen liegen gesammelt im Untermenü **Backup**
+(eigener Block mit Trennlinien im Hauptmenü, öffnet wie „Protokoll
+anzeigen"):
 
-- **Zuletzt bekannt gut** — stellt den letzten Snapshot wieder her, bei
-  dem die Health-Checks (Gateway + Splash-Server) bestanden haben. Ein
-  Klick, bestätigt, fertig: Der Restore läuft zweiphasig — Phase 1 kopiert
-  aus dem gemounteten Snapshot in ein Staging-Verzeichnis, während das
-  System weiterläuft (kein Race mit Live-Schreibern), Phase 2 stoppt die
-  Services, schiebt den aktuellen Zustand in eine Quarantäne (er wird
-  *nie* gelöscht, sondern unter `~/.splashbar-quarantine/restore-<zeitstempel>`
-  aufbewahrt; die 3 jüngsten bleiben erhalten) und schiebt das Staging per
-  Rename ein, dann Start und Health-Check. Downtime: Sekunden statt Minuten.
+- **Autosnapshots** — schaltet die automatische Snapshot-Sicherung ein
+  oder aus (Häkchen = an; zeigt das Alter des letzten Auto-Snapshots).
+  Standardmäßig aus.
+- **Zuletzt bekannt gut** (letzter Eintrag im Untermenü) — stellt den
+  letzten Snapshot wieder her, bei dem die Health-Checks (Gateway +
+  Splash-Server) bestanden haben. Ein Klick, bestätigt, fertig: Der Restore
+  läuft zweiphasig — Phase 1 kopiert aus dem gemounteten Snapshot in ein
+  Staging-Verzeichnis, während das System weiterläuft (kein Race mit
+  Live-Schreibern), Phase 2 stoppt die Services, schiebt den aktuellen
+  Zustand in eine Quarantäne (er wird *nie* gelöscht, sondern unter
+  `~/.splashbar-quarantine/restore-<zeitstempel>` aufbewahrt; die 3
+  jüngsten bleiben erhalten) und schiebt das Staging per Rename ein, dann
+  Start und Health-Check. Downtime: Sekunden statt Minuten.
 - **Snapshots …** — listet alle verfügbaren Snapshots mit Zeitangabe;
   du kannst jeden beliebigen davon wiederherstellen.
 - **Jetzt sichern** — legt sofort einen Snapshot an (und setzt den

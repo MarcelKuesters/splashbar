@@ -47,6 +47,7 @@
 "settings.field.context" = "Taille du contexte (--max-context)";
 "settings.field.idle" = "Seuil d'inactivité (Go)";
 "settings.field.launchatlogin" = "Lancer à la connexion";
+"settings.field.agentreadonly" = "Agent externe — lecture seule (ne jamais modifier le plist)";
 "settings.field.log" = "Chemin du journal";
 "settings.field.other" = "✕ Incompatible / non vérifié";
 "settings.field.plist" = "Plist du LaunchAgent";
@@ -70,6 +71,9 @@
 "status.running" = "Splash fonctionne · %1$@";
 "status.searchingreleases" = "Recherche des versions de Splash …";
 "status.stopped" = "Splash est arrêté";
+"status.watchdog.gaveup" = "Splash a planté — redémarrage échoué";
+"version.readonly.title" = "Changement de version désactivé";
+"version.readonly.detail" = "En mode « Agent externe — lecture seule », SplashBar n'écrit jamais votre plist LaunchAgent — et un changement de version le réécrirait. Passez à « Standard » dans Réglages pour gérer les versions de Splash.";
 "status.version" = "Splash : %1$@";
 "status.versionchecking" = "Vérification de la version de Splash …";
 "validate.badplist" = "La plist du LaunchAgent indiquée ne démarre pas un serveur Splash et n'a pas été modifiée.";
@@ -195,6 +199,8 @@ L'opération est en cours ; veuillez attendre qu'elle soit terminée.";
 // MARK: - Hermes backup (APFS snapshots)
 //--------------------------------------------------
 // Snapshot-based state restore for Hermes/Splash/ SplashBar.
+"menu.backup.title" = "Sauvegarde – SplashBar, Hermes, LLM";
+"menu.backup.autosnap" = "Snapshots automatiques";
 "menu.backup.knowngood" = "Dernier bon état";
 "menu.backup.snapshot" = "Instantanés…";
 "menu.backup.now" = "Créer un instantané maintenant";

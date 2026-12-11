@@ -47,13 +47,14 @@
 "settings.field.context" = "Kontextgröße (--max-context)";
 "settings.field.idle" = "Idle-Grenze (GB)";
 "settings.field.launchatlogin" = "Bei der Anmeldung starten";
+"settings.field.agentreadonly" = "Eigener Agent — nur lesen (plist nie ändern)";
 "settings.field.log" = "Protokollpfad";
 "settings.field.other" = "✕ Unpassend / ungeprüft";
 "settings.field.plist" = "LaunchAgent-Plist";
 "settings.field.refresh" = "Aktualisierung (Sek.)";
 "settings.field.timeout" = "API-Timeout (Sek.)";
 "settings.field.url" = "Server-URL";
-"settings.info" = "%1$@. Angeboten werden nur Modelle, die bereits auf diesem Mac geladen sind - getrennt nach Kompatibilität. Modelle, die Splash nicht pruefen kann, erscheinen in der unteren Liste; die eigene Modell-ID bleibt für manuelle Eingaben.";
+"settings.info" = "%1$@. Angeboten werden alle Modelle, die auf diesem Mac gefunden werden — die Kompatibilität steht am jeweiligen Eintrag; das eigene Modell-ID-Feld bleibt für manuelle Eingaben.";
 "settings.invalid" = "Ungültige Einstellungen";
 "settings.invalid.detail" = "Bitte URL, Modell-ID, LaunchAgent-Angaben und positive Zahlenwerte prüfen.";
 "settings.ok" = "OK";
@@ -70,6 +71,9 @@
 "status.running" = "Splash läuft · %1$@";
 "status.searchingreleases" = "Verfügbare Splash-Versionen werden gesucht …";
 "status.stopped" = "Splash ist gestoppt";
+"status.watchdog.gaveup" = "Splash ist abgestürzt — Neustart fehlgeschlagen";
+"version.readonly.title" = "Versionswechsel deaktiviert";
+"version.readonly.detail" = "Im Modus „Eigener Agent — nur lesen“ schreibt SplashBar nie in deine LaunchAgent-plist — ein Versionswechsel würde sie aber umschreiben. Wechsle in den Einstellungen zu „Standard“, um Splash-Versionen zu verwalten.";
 "status.version" = "Splash: %1$@";
 "status.versionchecking" = "Splash-Version wird geprüft …";
 "validate.badplist" = "Die angegebene LaunchAgent-Plist startet keinen Splash-Server und wurde nicht geändert.";
@@ -199,6 +203,8 @@ Der Vorgang läuft; bitte warte, bis er abgeschlossen ist.";
 // MARK: - Hermes backup (APFS snapshots)
 //--------------------------------------------------
 // Snapshot-based state restore for Hermes/Splash/ SplashBar.
+"menu.backup.title" = "Backup – SplashBar, Hermes, LLM";
+"menu.backup.autosnap" = "Autosnapshots";
 "menu.backup.knowngood" = "Zuletzt bekannt gut";
 "menu.backup.snapshot" = "Snapshots…";
 "menu.backup.now" = "Jetzt Snapshot anlegen";

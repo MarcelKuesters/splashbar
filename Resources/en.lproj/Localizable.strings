@@ -47,13 +47,14 @@
 "settings.field.context" = "Context size (--max-context)";
 "settings.field.idle" = "Idle threshold (GB)";
 "settings.field.launchatlogin" = "Launch at login";
+"settings.field.agentreadonly" = "External agent — read-only (never modify the plist)";
 "settings.field.log" = "Log path";
 "settings.field.other" = "✕ Incompatible / unverified";
 "settings.field.plist" = "LaunchAgent plist";
 "settings.field.refresh" = "Refresh interval (sec.)";
 "settings.field.timeout" = "API timeout (sec.)";
 "settings.field.url" = "Server URL";
-"settings.info" = "%1$@. Only models already downloaded to this Mac are offered, split by compatibility. Models Splash cannot verify appear in the lower list; the custom model ID field stays for manual entries.";
+"settings.info" = "%1$@. Every model found on this Mac is offered — the compatibility verdict is shown on each entry; the custom model ID field stays for manual entries.";
 "settings.invalid" = "Invalid Settings";
 "settings.invalid.detail" = "Please check the URL, model ID, LaunchAgent settings, and positive numbers.";
 "settings.ok" = "OK";
@@ -70,6 +71,9 @@
 "status.running" = "Splash is running · %1$@";
 "status.searchingreleases" = "Searching available Splash versions …";
 "status.stopped" = "Splash is stopped";
+"status.watchdog.gaveup" = "Splash crashed — restart failed";
+"version.readonly.title" = "Version switch disabled";
+"version.readonly.detail" = "In \"External agent — read-only\" mode SplashBar never writes your LaunchAgent plist — and a version switch would rewrite it. Switch to \"Standard\" in Settings to manage Splash versions.";
 "status.version" = "Splash: %1$@";
 "status.versionchecking" = "Checking Splash version …";
 "validate.badplist" = "The given LaunchAgent plist does not start a Splash server and was not changed.";
@@ -199,6 +203,8 @@ The operation is in progress; please wait until it is finished.";
 // MARK: - Hermes backup (APFS snapshots)
 //--------------------------------------------------
 // Snapshot-based state restore for Hermes/Splash/ SplashBar.
+"menu.backup.title" = "Backup – SplashBar, Hermes, LLM";
+"menu.backup.autosnap" = "Automatic snapshots";
 "menu.backup.knowngood" = "Last known good";
 "menu.backup.snapshot" = "Snapshots…";
 "menu.backup.now" = "Create snapshot now";

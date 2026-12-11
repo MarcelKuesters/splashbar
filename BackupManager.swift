@@ -32,6 +32,13 @@ struct SnapshotEntry: Codable, Equatable {
 
 struct BackupState: Codable {
     var configured = false
+    /// User toggle for the periodic automatic snapshots (menu item
+    /// "Autosnapshots", checkmark = on). Optional on purpose: state files
+    /// written by older builds have no such key, and a non-optional field
+    /// would make the synthesized decoder throw keyNotFound — which would
+    /// discard the whole decoded state (anchors included). Absent counts
+    /// as off: the feature is opt-in.
+    var autoSnapshotsEnabled: Bool?
     var selfTestPassed: Bool?
     var lastKnownGood: SnapshotEntry?
     var hourly: [SnapshotEntry] = []   // newest first
@@ -126,11 +133,35 @@ final class BackupManager {
     }
 
     var isConfigured: Bool { state.configured }
+    /// User-facing on/off switch for the periodic automatic snapshots (the
+    /// "Autosnapshots" menu item). Old state files without the key count
+    /// as off — the feature is opt-in.
+    var autoSnapshotsEnabled: Bool { state.autoSnapshotsEnabled ?? false }
     var selfTestResult: Bool? { state.selfTestPassed }
     var lastKnownGoodEntry: SnapshotEntry? { state.lastKnownGood }
     var lastBackupDate: Date? { state.lastBackupAt }
 
-    /// Turns periodic backup on (first launch) and runs the self-test.
+    /// Turns the periodic automatic snapshots on or off (menu toggle).
+    /// The first activation also runs the self-test and forces an immediate
+    /// first snapshot (enable()); later activations just resume the rhythm
+    /// — a snapshot that is due (older than ~55 minutes) follows within
+    /// one tick. Turning the feature off stops future snapshots only;
+    /// existing snapshots and the known-good anchor stay restorable.
+    /// Returns the self-test result when a first-time activation ran one,
+    /// nil otherwise. Call from a background thread when the self-test may
+    /// run (it mounts and probes a snapshot).
+    @discardableResult
+    func setAutoSnapshots(_ enabled: Bool) -> Bool? {
+        state.autoSnapshotsEnabled = enabled
+        if enabled, !state.configured {
+            return enable()
+        }
+        saveState()
+        return nil
+    }
+
+    /// Turns periodic backup on (first activation of the menu toggle, or
+    /// the CLI --self-test) and runs the self-test.
     /// Returns whether APFS snapshots actually work on this machine —
     /// the UI shows a clear hint when they don't (e.g. VMs).
     @discardableResult
@@ -469,8 +500,10 @@ final class BackupManager {
     // MARK: periodic work
 
     /// Driven by the app's refresh timer. Cheap when nothing is due.
+    /// No-op unless the user turned the automatic snapshots on (the
+    /// "Autosnapshots" menu toggle) — the feature is opt-in.
     func tick() {
-        guard state.configured, !isBusy else { return }
+        guard state.configured, state.autoSnapshotsEnabled ?? false, !isBusy else { return }
         queue.async { [weak self] in
             self?.performTick()
         }
@@ -1038,6 +1071,16 @@ final class BackupManager {
             return tr("menu.backup.knowngood")
         }
         return tr("menu.backup.knowngood") + " (" + relativeAge(good.date) + ")"
+    }
+
+    /// Menu label for the "Autosnapshots" toggle: the base label, plus the
+    /// age of the last automatic snapshot while the feature is on. The
+    /// checkmark state (on/off) is set by the app from autoSnapshotsEnabled.
+    func autosnapMenuTitle() -> String {
+        guard autoSnapshotsEnabled, let last = state.lastBackupAt else {
+            return tr("menu.backup.autosnap")
+        }
+        return tr("menu.backup.autosnap") + " (" + relativeAge(last) + ")"
     }
 
     /// Short human-readable age for the menu ("vor 42 min").
