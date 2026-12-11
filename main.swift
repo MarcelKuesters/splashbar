@@ -1335,7 +1335,17 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         userInitiatedStop = true
         pauseWatchdog()
         DispatchQueue.global().async {
-            sh("launchctl kill SIGTERM \(shellQuote(self.target))")
+            // bootout unloads the job entirely — with a KeepAlive agent
+            // launchd would otherwise respawn the process right after a
+            // plain SIGTERM, making "Stop" look dead. If a process somehow
+            // survives (job in an odd state bootout cannot touch), fall back
+            // to the plain kill. Control, not a plist write — also fine in
+            // "external agent" mode. Start re-bootstraps, so this stays
+            // reversible from the menu.
+            sh("launchctl bootout \(shellQuote(self.target))")
+            if self.servicePID(self.target) != nil {
+                sh("launchctl kill SIGTERM \(shellQuote(self.target))")
+            }
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.refresh() }
         }
     }
