@@ -1467,18 +1467,29 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    /// Brings the splash service up: bootstraps the agent when it is not
-    /// loaded, then kickstarts the job when no process is running. Shared by
-    /// the manual restart and the crash watchdog so both use one launchctl
-    /// sequence. Runs on a background thread (it shells out to launchctl).
+    /// Brings the splash service up: ALWAYS reloads the LaunchAgent definition
+    /// (bootout when loaded, then bootstrap) and kickstarts the job when no
+    /// process is running. A plain `kickstart -k` on a loaded job restarts the
+    /// CACHED definition — launchd never re-reads the plist on kickstart, so
+    /// after a plist change without a real unload (e.g. "apply later" in the
+    /// settings) it would silently bring back the old arguments/environment.
+    /// Shared by the manual restart and the crash watchdog so both use one
+    /// launchctl sequence. Runs on a background thread (it shells out to
+    /// launchctl and may wait for a running server to shut down).
     func bringServiceUp() {
         if isLoaded() {
-            sh("launchctl kickstart -k \(shellQuote(target))")
-        } else {
-            sh("launchctl bootstrap gui/\(uid) \(shellQuote(expandedPath(settings.agentPlistPath)))")
-            if servicePID(target) == nil {
-                sh("launchctl kickstart \(shellQuote(target))")
+            sh("launchctl bootout \(shellQuote(target))")
+            // Bootout can return while a process is still winding down; wait
+            // until the job is really gone, else the bootstrap below fails
+            // with a duplicate service name and the stale definition stays.
+            let deadline = Date().addingTimeInterval(30)
+            while isLoaded() && Date() < deadline {
+                Thread.sleep(forTimeInterval: 0.5)
             }
+        }
+        sh("launchctl bootstrap gui/\(uid) \(shellQuote(expandedPath(settings.agentPlistPath)))")
+        if servicePID(target) == nil {
+            sh("launchctl kickstart \(shellQuote(target))")
         }
     }
 
@@ -1516,9 +1527,13 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard !settings.agentReadOnly else { return }
         guard !isUpdatingSplash, !userInitiatedStop else { return }
         guard Date() >= watchdogPausedUntil else { return }
-        // Only an unexpected death: previously running/idle, now stopped.
+        // Only an unexpected death: previously a pid existed (running, idle
+        // between requests, or mid model-load) and now the job has none. A
+        // crash during the model load must be caught too — with the old
+        // running/idle-only gate the app sat on an orange dot forever while
+        // the server was actually dead.
         guard let prevState = previous,
-              prevState == .running || prevState == .idle,
+              prevState == .running || prevState == .idle || prevState == .loading,
               newState == .stopped else { return }
 
         let now = Date()
@@ -1721,7 +1736,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // are still saved below.
         if !updated.agentReadOnly,
            serverUrlChanged || modelChanged || contextChanged || apiKeyChanged || allowedHostChanged || modelCacheChanged {
-            pauseWatchdog()
+            // 60 s, not the default 20: a loaded 20+ GB model can take tens of
+            // seconds to shut down, and the watchdog must not see the teardown
+            // as a crash (and with the .loading gate it would).
+            pauseWatchdog(60)
             guard isValidServerUrl(serverURL, apiKey: requestedAPIKey) else {
                 showSettingsError(tr("settings.error.agent"))
                 return
