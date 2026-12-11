@@ -1058,12 +1058,20 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         logMenu.addItem(clearLogItem)
         logItem.submenu = logMenu
         menu.addItem(logItem)
-        autosnapItem = add(menu, tr("menu.backup.autosnap"), #selector(toggleAutoSnapshots))
-        backupKnownGoodItem = add(menu, tr("menu.backup.knowngood"), #selector(restoreKnownGood))
-        _ = add(menu, tr("menu.backup.snapshot"), #selector(snapshotList))
-        _ = add(menu, tr("menu.backup.now"), #selector(backupNow))
-        _ = add(menu, tr("menu.backup.state"), #selector(exportState))
-        _ = add(menu, tr("menu.backup.import"), #selector(importState))
+        // "Backup" submenu: every backup action in one grouped block
+        // (design 11.12., Marcel) — a separator-delimited item in the main
+        // menu that opens like "Protokoll anzeigen". Inside: the
+        // Autosnapshots toggle, the snapshot actions, state export/import,
+        // the backup log, and finally the one-click restore of the last
+        // healthy snapshot ("Zuletzt bekannt gut").
+        let backupItem = NSMenuItem(title: tr("menu.backup.title"), action: nil, keyEquivalent: "")
+        let backupMenu = NSMenu(title: tr("menu.backup.title"))
+        autosnapItem = add(backupMenu, tr("menu.backup.autosnap"), #selector(toggleAutoSnapshots))
+        backupMenu.addItem(.separator())
+        _ = add(backupMenu, tr("menu.backup.snapshot"), #selector(snapshotList))
+        _ = add(backupMenu, tr("menu.backup.now"), #selector(backupNow))
+        _ = add(backupMenu, tr("menu.backup.state"), #selector(exportState))
+        _ = add(backupMenu, tr("menu.backup.import"), #selector(importState))
         // "Backup-Log" submenu: show and clear the backup log, mirroring the
         // server-log submenu above.
         let backupLogItem = NSMenuItem(title: tr("menu.backup.log"), action: nil, keyEquivalent: "")
@@ -1075,7 +1083,13 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         clearBackupLogItem.target = self
         backupLogMenu.addItem(clearBackupLogItem)
         backupLogItem.submenu = backupLogMenu
-        menu.addItem(backupLogItem)
+        backupMenu.addItem(backupLogItem)
+        backupMenu.addItem(.separator())
+        backupKnownGoodItem = add(backupMenu, tr("menu.backup.knowngood"), #selector(restoreKnownGood))
+        backupItem.submenu = backupMenu
+        menu.addItem(.separator())
+        menu.addItem(backupItem)
+        menu.addItem(.separator())
         _ = add(menu, tr("menu.download"), #selector(downloadModel))
         _ = add(menu, tr("menu.settings"), #selector(configure))
         versionItem = add(menu, tr("menu.version"), #selector(chooseSplashVersion))
@@ -2443,8 +2457,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var backupCancelButton: NSButton?
     private var backupCloseButton: NSButton?
     private var backupProgressPoller: Timer?
-    private var backupKnownGoodItem: NSMenuItem?
     private var autosnapItem: NSMenuItem?
+    private var backupKnownGoodItem: NSMenuItem?
 
     func modelBackupsDirectory() -> URL {
         let directory = FileManager.default.homeDirectoryForCurrentUser
@@ -2675,11 +2689,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    /// Refreshes the backup menu items: the "Autosnapshots" toggle
-    /// (checkmark = on, plus the age of the last automatic snapshot) and
-    /// the "last known good" anchor age. Runs on the main thread from
-    /// refresh(); reads a copy of the manager state, so a concurrent
-    /// backup-queue write can only make a label one tick stale.
+    /// Refreshes the backup menu items inside the "Backup" submenu: the
+    /// "Autosnapshots" toggle (checkmark = on, plus the age of the last
+    /// automatic snapshot) and the "last known good" restore label (anchor
+    /// age). Runs on the main thread from refresh(); reads a copy of the
+    /// manager state, so a concurrent backup-queue write can only make a
+    /// label one tick stale.
     private func updateBackupMenuItems() {
         let manager = BackupManager.shared
         autosnapItem?.state = manager.autoSnapshotsEnabled ? .on : .off

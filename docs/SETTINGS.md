@@ -167,17 +167,17 @@ snapshots of the data volume via `tmutil`/`diskutil`/`mount_apfs`
 worst case.
 
 - **Opt-in:** automatic snapshots are off by default; the **Automatic
-  snapshots** menu item (checkmark = on) turns them on and off. Switching
-  off only stops future snapshots — existing ones and the anchor stay
-  restorable.
+  snapshots** item in the **Backup** submenu (checkmark = on) turns them
+  on and off. Switching off only stops future snapshots — existing ones
+  and the anchor stay restorable.
 - **Rhythm:** roughly hourly, plus a daily anchor. The last 24 hourly and
   7 daily snapshots are kept. The first activation runs a self-test
   (create, mount, check, delete); Time Machine itself is irrelevant.
 - **Protected paths:** `~/.hermes`, `~/.splashbar`,
   `~/Library/Application Support/splash` and the model cache.
 - **Last known good:** the anchor that last passed the health checks
-  (gateway `running`, Splash server answering). The menu entry restores
-  exactly that state.
+  (gateway `running`, Splash server answering). The menu entry of the same
+  name (last item in the Backup submenu) restores exactly that state.
 - **Restore flow (two-phase):** phase 1 copies from the mounted snapshot
   into a staging directory while the system keeps running (no race with
   live writers like the Hermes desktop app). Phase 2: stop services →

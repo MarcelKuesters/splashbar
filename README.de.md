@@ -218,35 +218,38 @@ kostet keinen zusätzlichen Speicherplatz) und per TAR-Archiv für den
 toten-Fall.
 
 **Automatische Snapshots (opt-in):** Standardmäßig ist die automatische
-Sicherung **aus**. Über den Menüpunkt **Autosnapshots** (Häkchen = an)
-schaltest du sie ein; die App legt dann alle ~Stunde einen lokalen
-Snapshot des Datenvolumens an, zusätzlich täglich einen Anker. Gespeichert
-werden die letzten 24 stündlichen und 7 täglichen Snapshots. Beim ersten
-Einschalten führt die App einen Selbsttest durch (Snapshot anlegen,
-mounten, prüfen, löschen); schlägt er fehl — z. B. in einer VM ohne
-echtes APFS — erhältst du einen Hinweis und kannst die Details im
-**Backup-Log** sehen. Ausgeschaltet stoppt sie nur zukünftige Snapshots —
-bestehende bleiben wiederherstellbar.
+Sicherung **aus**. Über den Menüpunkt **Autosnapshots** im Untermenü
+**Backup** (Häkchen = an) schaltest du sie ein; die App legt dann alle
+~Stunde einen lokalen Snapshot des Datenvolumens an, zusätzlich täglich
+einen Anker. Gespeichert werden die letzten 24 stündlichen und 7 täglichen
+Snapshots. Beim ersten Einschalten führt die App einen Selbsttest durch
+(Snapshot anlegen, mounten, prüfen, löschen); schlägt er fehl — z. B. in
+einer VM ohne echtes APFS — erhältst du einen Hinweis und kannst die
+Details im **Backup-Log** sehen. Ausgeschaltet stoppt sie nur zukünftige
+Snapshots — bestehende bleiben wiederherstellbar.
 
 **Was geschützt ist:** `~/.hermes`, `~/.splashbar`,
 `~/Library/Application Support/splash` und der Modell-Cache
 (`~/.cache/huggingface`, standardmäßig). Zusammen das komplette Setup von
 Hermes und Splash inklusive der heruntergeladenen Modelle.
 
-**Menü:**
+**Menü:** Alle Backup-Aktionen liegen gesammelt im Untermenü **Backup**
+(eigener Block mit Trennlinien im Hauptmenü, öffnet wie „Protokoll
+anzeigen"):
 
 - **Autosnapshots** — schaltet die automatische Snapshot-Sicherung ein
   oder aus (Häkchen = an; zeigt das Alter des letzten Auto-Snapshots).
   Standardmäßig aus.
-- **Zuletzt bekannt gut** — stellt den letzten Snapshot wieder her, bei
-  dem die Health-Checks (Gateway + Splash-Server) bestanden haben. Ein
-  Klick, bestätigt, fertig: Der Restore läuft zweiphasig — Phase 1 kopiert
-  aus dem gemounteten Snapshot in ein Staging-Verzeichnis, während das
-  System weiterläuft (kein Race mit Live-Schreibern), Phase 2 stoppt die
-  Services, schiebt den aktuellen Zustand in eine Quarantäne (er wird
-  *nie* gelöscht, sondern unter `~/.splashbar-quarantine/restore-<zeitstempel>`
-  aufbewahrt; die 3 jüngsten bleiben erhalten) und schiebt das Staging per
-  Rename ein, dann Start und Health-Check. Downtime: Sekunden statt Minuten.
+- **Zuletzt bekannt gut** (letzter Eintrag im Untermenü) — stellt den
+  letzten Snapshot wieder her, bei dem die Health-Checks (Gateway +
+  Splash-Server) bestanden haben. Ein Klick, bestätigt, fertig: Der Restore
+  läuft zweiphasig — Phase 1 kopiert aus dem gemounteten Snapshot in ein
+  Staging-Verzeichnis, während das System weiterläuft (kein Race mit
+  Live-Schreibern), Phase 2 stoppt die Services, schiebt den aktuellen
+  Zustand in eine Quarantäne (er wird *nie* gelöscht, sondern unter
+  `~/.splashbar-quarantine/restore-<zeitstempel>` aufbewahrt; die 3
+  jüngsten bleiben erhalten) und schiebt das Staging per Rename ein, dann
+  Start und Health-Check. Downtime: Sekunden statt Minuten.
 - **Snapshots …** — listet alle verfügbaren Snapshots mit Zeitangabe;
   du kannst jeden beliebigen davon wiederherstellen.
 - **Jetzt sichern** — legt sofort einen Snapshot an (und setzt den

@@ -195,6 +195,7 @@
 // MARK: - Hermes backup (APFS snapshots)
 //--------------------------------------------------
 // Snapshot-based state restore for Hermes/Splash/ SplashBar.
+"menu.backup.title" = "Резервное копирование – SplashBar, Hermes, LLM";
 "menu.backup.autosnap" = "Автоматические снимки";
 "menu.backup.knowngood" = "Последнее исправное состояние";
 "menu.backup.snapshot" = "Снимки…";

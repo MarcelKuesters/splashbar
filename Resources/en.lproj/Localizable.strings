@@ -199,6 +199,7 @@ The operation is in progress; please wait until it is finished.";
 // MARK: - Hermes backup (APFS snapshots)
 //--------------------------------------------------
 // Snapshot-based state restore for Hermes/Splash/ SplashBar.
+"menu.backup.title" = "Backup – SplashBar, Hermes, LLM";
 "menu.backup.autosnap" = "Automatic snapshots";
 "menu.backup.knowngood" = "Last known good";
 "menu.backup.snapshot" = "Snapshots…";

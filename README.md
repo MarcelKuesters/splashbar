@@ -212,33 +212,36 @@ via APFS snapshots (copy-on-write: fast, no extra disk space) and via a TAR
 archive for the worst case.
 
 **Automatic snapshots (opt-in):** off by default. The **Automatic
-snapshots** menu item (checkmark = on) turns the automatic backup on; the
-app then creates a local snapshot of the data volume roughly hourly, plus
-a daily anchor. The last 24 hourly and 7 daily snapshots are kept. On the
-first activation the app runs a self-test (create, mount, check, delete a
-snapshot); if it fails — e.g. on a VM without real APFS — you get a hint
-and can inspect the **Backup log**. Turning it off stops future snapshots
-only — existing ones stay restorable.
+snapshots** item in the **Backup** submenu (checkmark = on) turns the
+automatic backup on; the app then creates a local snapshot of the data
+volume roughly hourly, plus a daily anchor. The last 24 hourly and 7 daily
+snapshots are kept. On the first activation the app runs a self-test
+(create, mount, check, delete a snapshot); if it fails — e.g. on a VM
+without real APFS — you get a hint and can inspect the **Backup log**.
+Turning it off stops future snapshots only — existing ones stay restorable.
 
 **What is protected:** `~/.hermes`, `~/.splashbar`,
 `~/Library/Application Support/splash` and the model cache
 (`~/.cache/huggingface` by default) — the complete Hermes and Splash setup
 including the downloaded models.
 
-**Menu:**
+**Menu:** all backup actions live grouped in the **Backup** submenu (its
+own separator-delimited block in the main menu, opening like “Show
+log”):
 
 - **Automatic snapshots** — turns the automatic snapshot backup on or off
   (checkmark = on; shows the age of the last automatic snapshot). Off by
   default.
-- **Last known good** — restores the last snapshot that passed the health
-  checks (gateway + Splash server). One click, confirmed, done: the
-  restore runs in two phases — phase 1 copies from the mounted snapshot
-  into a staging directory while the system keeps running (no race with
-  live writers), phase 2 stops the services, moves the current state to a
-  quarantine (it is *never* deleted, kept under
-  `~/.splashbar-quarantine/restore-<timestamp>`; the 3 most recent are
-  kept) and swaps the staged copy in with plain renames, then restarts
-  the services and verifies health. Downtime: seconds, not minutes.
+- **Last known good** (last entry in the submenu) — restores the last
+  snapshot that passed the health checks (gateway + Splash server). One
+  click, confirmed, done: the restore runs in two phases — phase 1 copies
+  from the mounted snapshot into a staging directory while the system
+  keeps running (no race with live writers), phase 2 stops the services,
+  moves the current state to a quarantine (it is *never* deleted, kept
+  under `~/.splashbar-quarantine/restore-<timestamp>`; the 3 most recent
+  are kept) and swaps the staged copy in with plain renames, then
+  restarts the services and verifies health. Downtime: seconds, not
+  minutes.
 - **Snapshots …** — lists every available snapshot with its age; you can
   restore any of them.
 - **Back up now** — takes a snapshot immediately (and sets the "last known

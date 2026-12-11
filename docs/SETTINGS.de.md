@@ -181,9 +181,9 @@ Copy-on-Write, also ohne zusätzlichen Speicherplatzbedarf und in
 Sekunden.
 
 - **Opt-in:** Automatische Snapshots sind standardmäßig **aus**; der
-  Menüpunkt **Autosnapshots** (Häkchen = an) schaltet sie ein und aus.
-  Ausgeschaltet stoppt das nur zukünftige Snapshots — bestehende Snapshots
-  und der Anker bleiben wiederherstellbar.
+  Menüpunkt **Autosnapshots** im Untermenü **Backup** (Häkchen = an)
+  schaltet sie ein und aus. Ausgeschaltet stoppt das nur zukünftige
+  Snapshots — bestehende Snapshots und der Anker bleiben wiederherstellbar.
 - **Rhythmus:** ~stündlich (24 gehalten) plus ein täglicher Anker nach
   03:00 (7 gehalten). Die App startet dafür nichts Externes — der Timer
   läuft im Menü-Refresh, Time Machine ist irrelevant.
@@ -191,7 +191,8 @@ Sekunden.
   `~/Library/Application Support/splash`, Modell-Cache.
 - **„Zuletzt bekannt gut“:** Der Anker, der zuletzt die Health-Checks
   (Gateway `running`, Splash-Server antwortet) bestanden hat. Der
-  Menüeintrag stellt genau diesen Zustand wieder her.
+  gleichnamige Menüeintrag (letzter Eintrag im Backup-Untermenü) stellt
+  genau diesen Zustand wieder her.
 - **Restore-Ablauf (zweiphasig):** Phase 1 kopiert aus dem gemounteten
   Snapshot in ein Staging-Verzeichnis, während das System weiterläuft
   (kein Race mit Live-Schreibern wie der Hermes-Desktop-App). Phase 2:
