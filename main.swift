@@ -888,10 +888,24 @@ func sh(_ cmd: String) -> String {
     p.arguments = ["-c", cmd]
     let out = Pipe()
     p.standardOutput = out
-    p.standardError = Pipe()
+    let err = Pipe()
+    p.standardError = err
     do { try p.run() } catch { return "" }
-    p.waitUntilExit()
+    // Drain BOTH pipes while the child runs: a pipe buffer holds ~64 KB, so
+    // a command that writes more blocks on write — and reading only after
+    // waitUntilExit() then deadlocks (each side waits for the other; the old
+    // code never read stderr at all, same failure mode). stdout is drained
+    // on this thread, stderr in parallel until EOF (availableData returns
+    // empty once the write end closes); only then wait for the exit.
+    let errDone = DispatchGroup()
+    errDone.enter()
+    DispatchQueue.global(qos: .utility).async {
+        while !err.fileHandleForReading.availableData.isEmpty {}
+        errDone.leave()
+    }
     let data = out.fileHandleForReading.readDataToEndOfFile()
+    errDone.wait()
+    p.waitUntilExit()
     return (String(data: data, encoding: .utf8) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
 }
 
