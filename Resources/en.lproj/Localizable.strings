@@ -54,7 +54,7 @@
 "settings.field.refresh" = "Refresh interval (sec.)";
 "settings.field.timeout" = "API timeout (sec.)";
 "settings.field.url" = "Server URL";
-"settings.info" = "%1$@. Only models already downloaded to this Mac are offered, split by compatibility. Models Splash cannot verify appear in the lower list; the custom model ID field stays for manual entries.";
+"settings.info" = "%1$@. Every model found on this Mac is offered — the compatibility verdict is shown on each entry; the custom model ID field stays for manual entries.";
 "settings.invalid" = "Invalid Settings";
 "settings.invalid.detail" = "Please check the URL, model ID, LaunchAgent settings, and positive numbers.";
 "settings.ok" = "OK";

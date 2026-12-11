@@ -37,7 +37,7 @@ auf Sekunden, damit aus einem Vorfall kaum Produktionsausfall wird.
 Falls der Hermes-Agent mal *komplett* hinüber sein sollte: Splash läuft
 weiter und der **Notfall-Chat im Browser** übernimmt — damit lässt sich
 sogar der Agent mit seiner eigenen Hilfe reparieren. Zusammen ergibt das
-einen soliden lokalen Agenten, der mit Qwen 3.8 27B tägliche Aufgaben nicht
+einen soliden lokalen Agenten, der mit Qwen4-35B-A3B tägliche Aufgaben nicht
 mehr dümmer erledigt als nötig. :-)
 
 ## Was sie leistet
@@ -104,12 +104,13 @@ Speicherbezug, dem Versionswechsel und der Modell-Sicherung bevorzugst.
 ## Voraussetzungen
 
 - macOS 26.4+ (entspricht der Splash-Engine)
-- [Splash](https://github.com/incoai/splash) installiert und als launchd-Dienst
-  `local.llm.splash` laufend, Chat-Seite auf Port 8080 — oder wähle eines der
-  stabilen GitHub-Releases im Versionsmenü; SplashBar verwaltet dann eine
-  eigene Kopie in `~/.splashbar/splash-versions`. Ist eine Version mit der App
-  gebündelt, ist sie die Standard-Version und läuft direkt aus dem Bundle —
-  dann braucht es weder eine Vor-Installation noch einen Download noch Netzwerk
+- [Splash](https://github.com/incoai/splash) — **SplashBar bringt Splash 1.8.0
+  gebündelt mit**: die gebündelte Version ist die Standard-Version und läuft
+  direkt aus dem App-Bundle — weder Vor-Installation noch Download noch
+  Netzwerk nötig. Alternativ zeige sie auf ein bereits installiertes und als
+  launchd-Dienst `local.llm.splash` laufendes Splash, oder wähle stabile
+  GitHub-Releases im Versionsmenü — SplashBar verwaltet diese Kopien in
+  `~/.splashbar/splash-versions`, ohne deinen PATH anzufassen
 - Das `footprint`-Werkzeug aus Apples `dev-tools`-Paket (für die
   Speicheranzeige; ohne es funktioniert die App, zeigt nur keine Zahl)
 
@@ -141,7 +142,7 @@ angewendet wird und wie „Speichern" auf den LaunchAgent durchwirkt.
 | Idle-Speicher-Grenze | 3 GB |
 | Splash-Modell-ID | Aus dem LaunchAgent gelesen; leer, bis konfiguriert |
 | Kontextgröße (--max-context) | Auto — das Argument wird weggelassen |
-| API-Schlüssel (--api-key) | Keiner — das Argument wird weggelassen |
+| API-Schlüssel | Keiner — reist als `SPLASH_API_KEY` (Splash 1.8.0+) oder `--api-key`, gespeichert im Schlüsselbund |
 | Erlaubter Host (--allowed-host) | Keiner — das Argument wird weggelassen |
 | Zusätzlicher Modell-Suchordner | Keiner |
 | Modell-Cache-Ordner | `~/.cache/huggingface/hub` (Hugging-Face-Standard) |
@@ -176,15 +177,15 @@ LM-Studios Modell-Ordner `~/.lmstudio/models`. Einen zusätzlichen Ordner kannst
 in den Einstellungen eingeben oder im Ordner-Picker mit **Durchsuchen …**
 wählen; die Modell-Listen werden danach sofort neu gescannt. Der Ordner wird
 neben den Standardorten durchsucht. Gefundene Modelle werden nach
-Repository-ID aufgelistet. Die Auswahl hat separate Listen mit Überschrift
-der installierten Splash-Version: kompatible Modelle stehen oben,
-inkompatible und ungeprüfte Modelle unten. Ältere `*-Splash`-Pakete gelten
-bis Splash 1.3.0 als kompatibel und ab Splash 1.3.1 als inkompatibel.
-Weitere gefundene Repositories gelten als ungeprüft, außer sie sind eine der
-eingebauten Modell-Vorschläge. Ein gefundener lokaler Ordner garantiert
-nicht von allein, dass das Splash der installierten Version das Modellformat
-unterstützt. Ein separates editierbares Feld akzeptiert eine eigene
-Repository-ID.
+Repository-ID aufgelistet. Die Auswahl ist eine Liste mit Überschrift
+der installierten Splash-Version: jedes auf diesem Mac gefundene Modell
+erscheint darin, und die Kompatibilitäts-Aussage steht am jeweiligen
+Eintrag — ältere `*-Splash`-Pakete gelten z. B. ab Splash 1.3.1 als
+inkompatibel, weitere gefundene Repositories als ungeprüft (außer sie sind
+eine der eingebauten Modell-Vorschläge). Ein gefundener lokaler Ordner
+garantiert nicht von allein, dass das Splash der installierten Version das
+Modellformat unterstützt. Ein separates editierbares Feld akzeptiert eine
+eigene Repository-ID.
 
 Die Einstellung **Modell-Cache-Ordner** steuert, wo die Modell-Dateien
 tatsächlich liegen: Sie wird als `HF_HUB_CACHE` in den Splash-LaunchAgent

@@ -34,7 +34,7 @@ recovery down to seconds, so an incident barely becomes production downtime.
 If the Hermes agent should ever be *completely* broken: Splash keeps running
 and the **emergency chat in the browser** takes over — you can even use it to
 repair the agent with its own help. Together that makes a solid local agent
-that, with Qwen 3.8 27B, is no longer too dumb to handle my daily tasks. :-)
+that, with Qwen4-35B-A3B, is no longer too dumb to handle my daily tasks. :-)
 
 ## What it does
 
@@ -99,12 +99,13 @@ backup/restore.
 ## Requirements
 
 - macOS 26.4+ (matching the Splash engine)
-- [Splash](https://github.com/incoai/splash) installed and running as the
-  launchd agent `local.llm.splash` with the chat page on port 8080 — or pick
-  one of the stable GitHub releases in the version menu; SplashBar then
-  manages its own copy in `~/.splashbar/splash-versions`. When the app ships a
-  bundled version, it is the standard — running straight from the bundle, no
-  pre-install, no download, no network needed
+- [Splash](https://github.com/incoai/splash) — **SplashBar ships with Splash
+  1.8.0 bundled**: the bundled version is the standard and runs straight from
+  the app bundle, no pre-install, no download, no network needed. Alternatively
+  point it at a Splash already installed and running as the launchd agent
+  `local.llm.splash`, or pick stable GitHub releases in the version menu —
+  SplashBar manages those copies in `~/.splashbar/splash-versions` without
+  touching your PATH
 - `footprint` tool from Apple's `dev-tools` package (for the memory readout;
   without it the app still works, just shows no number)
 
@@ -140,7 +141,7 @@ covers where each one applies and how "Save" propagates to the LaunchAgent.
 | Idle memory threshold | 3 GB |
 | Splash model ID | Read from the LaunchAgent; empty until configured |
 | Context size (--max-context) | Auto — the argument is left out |
-| API key (--api-key) | None — the argument is left out |
+| API key | None — travels as `SPLASH_API_KEY` (Splash 1.8.0+) or `--api-key`, stored in the Keychain |
 | Allowed host (--allowed-host) | None — the argument is left out |
 | Additional model search folder | None |
 | Model cache directory | `~/.cache/huggingface/hub` (the Hugging Face default) |
@@ -174,14 +175,14 @@ The model list scans the Hugging Face cache used by Splash (`HF_HUB_CACHE`,
 settings or selected with **Browse …** in the folder picker; the model
 lists are rescanned immediately after choosing it. It is scanned alongside
 those standard locations. Models found in these folders are listed by
-repository ID. The selector has separate lists
-headed with the installed Splash version: compatible models are above, while
-incompatible and unverified models are below. Legacy `*-Splash` packages are
-marked compatible through Splash 1.3.0 and incompatible with Splash 1.3.1 or
-newer. Other discovered repositories are marked unverified unless they are
-one of the built-in model suggestions. A local folder being found does not by
-itself guarantee that its model format is supported by the installed Splash
-version. A separate editable field accepts a custom repository ID.
+repository ID. The selector is one list headed with the installed Splash
+version: every model found on this Mac appears in it, and the compatibility
+verdict is shown on each entry — legacy `*-Splash` packages, for example, are
+marked incompatible with Splash 1.3.1 or newer, other discovered repositories
+as unverified unless they are one of the built-in model suggestions. A local
+folder being found does not by itself guarantee that its model format is
+supported by the installed Splash version. A separate editable field accepts
+a custom repository ID.
 
 The **Model cache directory** setting controls where the model files actually
 live: it is written to the Splash LaunchAgent as `HF_HUB_CACHE`, so Splash
