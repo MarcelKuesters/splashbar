@@ -69,75 +69,51 @@ jobs:
             SplashBar.dmg
             SplashBar.dmg.sha256
           body: |
-            **Neu in 1.4.0 — Backup opt-in, „Eigener Agent"-Modus, Watchdog, sichere API-Keys**
+            **Neu in 1.4.1 — Selbsttest-Dialog nennt den echten Grund, Snapshot-Kollisions-Schutz**
 
-            - **Automatische Snapshots sind jetzt opt-in** (Standard: aus). Die erste
-              Aktivierung macht einen Selbsttest; alle Backup-Aktionen liegen gruppiert
-              im neuen **Backup**-Untermenü, der Ein-Klick-Restore „Zuletzt bekannt gut"
-              bleibt als letzter Eintrag erhalten.
-            - **„Eigener Agent — nur lesen"** (neue Checkbox in den Einstellungen):
-              SplashBar steuert den Server nur (Start/Stop/Status) und schreibt **nie**
-              in die LaunchAgent-plist — kein 5-Sekunden-RunAtLoad-Sync, keine
-              Argumente-Ersetzung beim Speichern, kein Auto-Repair, kein Versionswechsel
-              (mit Erklär-Hinweis). Für alle, die ihren eigenen Agenten pflegen (z. B.
-              ein KeepAlive-Wrapper fürs Tailnet).
-            - **Crash-Watchdog** (Standard-Modus): startet den Server nach unerwartetem
-              Absturz automatisch neu — mit Backoff (max. 3 Versuche / 5 Min., dann
-              Hinweis auf manuellen Start). Erkennt auch Crashes während des
-              Modellladens; Nutzer-Stopps und app-getriebene Neustarts werden nie
-              „wiederbelebt".
-            - **„Stoppen" entlädt den Job** (`launchctl bootout`, Fallback Kill):
-              Agenten mit `KeepAlive=true` bleiben jetzt wirklich gestoppt, statt
-              sofort neu zu starten.
-            - **API-Schlüssel gehärtet:** Der Key liegt verschlüsselt im **Schlüsselbund**
-              (alte Klartext-Einträge migrieren beim ersten Start automatisch) und wird
-              app-intern als HTTP-Header gesetzt — er erscheint nie in einer
-              Prozess-Kommandozeile und ist damit nicht per `ps` ablesbar. Ab Splash
-              1.8.0 reist er zum Server als `SPLASH_API_KEY`-Umgebungsvariable statt als
-              `--api-key`-Flag; ältere Versionen behalten das Flag.
-            - **Robustheit:** `sh()` liest stdout und stderr parallel — ein Befehl mit
-              mehr als ~64 KB Ausgabe friert die App nicht mehr ein. „Neu starten" und
-              Watchdog laden die launchd-Definition immer neu (bootout + bootstrap),
-              damit nach einer plist-Änderung nie die alte Cache-Definition startet.
-            - **Dokumentation aufgefrischt:** Gebündeltes Splash 1.8.0 ist die
-              Standard-Version, Modell-Auswahl in einer Liste mit Kompatibilität am
-              Eintrag, Qwen4-35B-A3B als Referenzmodell.
+            - **Selbsttest-Fehlerdialog nennt die Ursache:** Verweigert macOS das
+              Mounten des Snapshots („Operation not permitted"), fehlt meist der
+              Festplattenvollzugriff — nach einer frischen Installation oder einem
+              App-Update muss macOS diese Berechtigung neu bestätigen. Der Dialog
+              zeigt jetzt genau die Schritte zum Neuerteilen (Systemeinstellungen →
+              Datenschutz & Sicherheit → Festplattenvollzugriff → SplashBar aus/an →
+              App neu starten) statt des bisherigen VM-Hinweises. Der allgemeine
+              Hinweis bleibt für echte Volumen-Probleme (z. B. VMs ohne echtes APFS).
+            - **Snapshot-Kollisions-Schutz:** `tmutil` benennt Snapshots nach der
+              Sekunde; ein zweiter Aufruf in derselben Sekunde meldet Erfolg, erzeugt
+              aber nichts. Selbsttest und erster Timer-Tick konnten sich so denselben
+              Snapshot holen — das Aufräumen des Selbsttests löschte danach den
+              frischen „Zuletzt bekannt gut"-Anker. `createSnapshot` übernimmt jetzt
+              nur noch wirklich neue Snapshots und wiederholt bei einer Kollision in
+              der nächsten Sekunde (max. 3 Versuche); der Selbsttest läuft
+              serialisiert über die Backup-Queue.
+            - **Erneutes Aktivieren wiederholt den Selbsttest:** Nach einem Fehlschlag
+              genügt Autosnapshots aus-/wieder an — der Selbsttest läuft dann
+              automatisch noch einmal. Die CLI `--self-test` meldet zusätzlich den
+              Fehlergrund (`SELF_TEST_FAILED mount_denied`).
 
             ---
 
-            **What's new in 1.4.0 — backup opt-in, "external agent" mode, watchdog, hardened API keys**
+            **What's new in 1.4.1 — self-test dialog names the real cause, snapshot collision guard**
 
-            - **Automatic snapshots are now opt-in** (off by default). The first
-              activation runs a snapshot self-test; all backup actions live grouped in
-              the new **Backup** submenu, with the one-click "Last known good" restore
-              kept as its last entry.
-            - **"External agent — read-only"** (new checkbox in Settings): SplashBar
-              only controls the server (start/stop/status) and **never** writes the
-              LaunchAgent plist — no 5-second RunAtLoad sync, no argument enforcement on
-              save, no auto-repair, no version switching (guarded with an explanation).
-              For anyone maintaining their own agent (e.g. a KeepAlive wrapper serving
-              a tailnet).
-            - **Crash watchdog** (managed mode): restarts the server automatically after
-              an unexpected crash — with a backoff (max 3 attempts / 5 min, then a
-              manual-start hint). Catches crashes during the model load as well; user
-              stops and app-driven restarts are never "resurrected".
-            - **"Stop" now unloads the job** (`launchctl bootout`, kill fallback):
-              agents with `KeepAlive=true` actually stay stopped instead of respawning
-              instantly.
-            - **API key hardened:** the key lives encrypted in the **Keychain** (legacy
-              plaintext entries migrate automatically on first start) and is sent as an
-              HTTP header from inside the app — it never appears in a process command
-              line and cannot be read via `ps`. On Splash 1.8.0+ it travels to the
-              server as the `SPLASH_API_KEY` environment variable instead of the
-              `--api-key` flag; older versions keep the flag.
-            - **Robustness:** `sh()` reads stdout and stderr concurrently — a command
-              emitting more than ~64 KB of output no longer freezes the app. "Restart"
-              and the watchdog always reload the launchd definition (bootout +
-              bootstrap), so a stale cached definition can never start after a plist
-              change.
-            - **Docs refreshed:** bundled Splash 1.8.0 is the standard, model selection
-              in one list with the compatibility verdict on each entry, Qwen4-35B-A3B as
-              the reference model.
+            - **Self-test failure dialog names the cause:** when macOS denies mounting
+              the snapshot ("Operation not permitted"), Full Disk Access is typically
+              missing — after a fresh install or an app update macOS re-confirms this
+              permission. The dialog now shows the exact steps to re-grant it (System
+              Settings → Privacy & Security → Full Disk Access → toggle SplashBar
+              off/on → restart the app) instead of the old VM hint. The generic hint
+              stays for genuine volume problems (e.g. VMs without real APFS).
+            - **Snapshot collision guard:** `tmutil` names snapshots by the second; a
+              second call within the same second reports success without creating
+              anything. The self-test probe and the first timer tick could adopt the
+              same snapshot — the probe's cleanup then deleted the fresh "last known
+              good" anchor. `createSnapshot` now only adopts genuinely new snapshots
+              and retries in the next second on a collision (max 3 attempts); the
+              self-test runs serialized on the backup queue.
+            - **Re-activating repeats the self-test:** after a failure, toggling
+              automatic snapshots off/on is enough — the self-test then runs once more
+              automatically. The CLI `--self-test` also reports the failure reason
+              (`SELF_TEST_FAILED mount_denied`).
 
             **Install:** open the DMG and drag **SplashBar** into **Applications**.
 
