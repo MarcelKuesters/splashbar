@@ -59,6 +59,18 @@ struct BackupOutcome: Equatable {
     static func fail(_ detail: String) -> BackupOutcome { BackupOutcome(ok: false, detail: detail) }
 }
 
+/// Why the APFS self-test failed. `.mountDenied` means TCC blocked
+/// mount_apfs ("Operation not permitted"): Full Disk Access is missing —
+/// a permissions problem, not a volume problem. The setup dialog shows the
+/// re-grant steps for it instead of the generic "real APFS only" hint.
+enum SelfTestFailure: String {
+    case noDataVolume
+    case createFailed
+    case mountDenied
+    case mountFailed
+    case contentMissing
+}
+
 final class BackupManager {
 
     static let shared = BackupManager()
@@ -92,6 +104,13 @@ final class BackupManager {
     private var state = BackupState()
     private var queue = DispatchQueue(label: "local.splashbar.backup", qos: .utility)
     private var isBusy = false
+    /// Why the most recent self-test failed — the setup dialog shows the
+    /// Full-Disk-Access remedy for `.mountDenied` instead of the generic
+    /// "real APFS only" hint. nil = passed or not run yet.
+    private(set) var lastSelfTestFailure: SelfTestFailure?
+    /// Set by mountSnapshot when the mount was denied by TCC
+    /// ("Operation not permitted") — i.e. Full Disk Access is missing.
+    private var lastMountDenied = false
 
     private var stateURL: URL {
         FileManager.default.homeDirectoryForCurrentUser
@@ -142,33 +161,44 @@ final class BackupManager {
     var lastBackupDate: Date? { state.lastBackupAt }
 
     /// Turns the periodic automatic snapshots on or off (menu toggle).
-    /// The first activation also runs the self-test and forces an immediate
+    /// The first activation — and any re-activation while the last
+    /// self-test failed (the dialog's retry path: fix the permission,
+    /// toggle off/on) — also runs the self-test and forces an immediate
     /// first snapshot (enable()); later activations just resume the rhythm
     /// — a snapshot that is due (older than ~55 minutes) follows within
     /// one tick. Turning the feature off stops future snapshots only;
     /// existing snapshots and the known-good anchor stay restorable.
-    /// Returns the self-test result when a first-time activation ran one,
+    /// Returns the self-test result when an activation ran one,
     /// nil otherwise. Call from a background thread when the self-test may
     /// run (it mounts and probes a snapshot).
     @discardableResult
     func setAutoSnapshots(_ enabled: Bool) -> Bool? {
         state.autoSnapshotsEnabled = enabled
-        if enabled, !state.configured {
+        if enabled, (!state.configured || state.selfTestPassed == false) {
             return enable()
         }
         saveState()
         return nil
     }
 
-    /// Turns periodic backup on (first activation of the menu toggle, or
-    /// the CLI --self-test) and runs the self-test.
+    /// Turns periodic backup on (first activation of the menu toggle, a
+    /// re-activation after a failed self-test, or the CLI --self-test) and
+    /// runs the self-test.
     /// Returns whether APFS snapshots actually work on this machine —
-    /// the UI shows a clear hint when they don't (e.g. VMs).
+    /// the UI shows a cause-specific hint when they don't (missing Full
+    /// Disk Access vs. a genuine volume problem).
     @discardableResult
     func enable() -> Bool {
         state.configured = true
         state.lastBackupAt = nil   // force an immediate first snapshot
-        let passed = runSelfTest()
+        // Run on the backup queue: a refresh-timer tick racing the
+        // self-test would call tmutil inside the same second, adopt the
+        // same snapshot, anchor it — and the self-test's cleanup would
+        // then delete the anchor (seen 12.12.: "known-good purged"
+        // right after "backup: daily"). The serial queue keeps the two
+        // creators apart; createSnapshot additionally refuses to adopt a
+        // same-second pre-existing snapshot.
+        let passed = queue.sync { runSelfTest() }
         state.selfTestPassed = passed
         saveState()
         return passed
@@ -290,34 +320,65 @@ final class BackupManager {
     /// Creates a local APFS snapshot. Returns the new entry, or nil on failure.
     @discardableResult
     func createSnapshot() -> SnapshotEntry? {
-        var result = runCommand("/usr/bin/tmutil", ["localsnapshot"])
-        if result.status != 0 {
-            // `tmutil snapshot` is the undocumented fallback that works
-            // without an active Time Machine configuration.
-            result = runCommand("/usr/bin/tmutil", ["snapshot"])
-        }
-        guard result.status == 0 else {
-            appendLog("snapshot create failed: \(result.output.trimmingCharacters(in: .whitespacesAndNewlines))")
-            return nil
-        }
-        // Output contains: "Created local snapshot with date: 2026-11-29-122530"
-        guard let stamp = Self.snapshotStamp(in: result.output) else {
-            appendLog("snapshot create: could not parse date from output")
-            return nil
-        }
-        let name = "com.apple.TimeMachine.\(stamp).local"
-        // diskutil's list lags a moment behind the creation.
-        for _ in 0..<5 {
-            if let found = listSnapshots().first(where: { $0.name == name }) {
-                appendLog("snapshot created: \(name)")
-                return found
+        // tmutil names snapshots after the second they were created and
+        // reports success without creating anything when a snapshot for
+        // the current second already exists. Adopting that pre-existing
+        // snapshot and later deleting it would destroy one another path
+        // just created and anchored (seen 12.12.: the self-test probe and
+        // the first tick's daily anchor were the same snapshot). So:
+        // remember the names before the call and only adopt a name that
+        // is new; on a same-second collision, wait for the next second.
+        for attempt in 0..<3 {
+            let before = Set(listSnapshots().map { $0.name })
+            var result = runCommand("/usr/bin/tmutil", ["localsnapshot"])
+            if result.status != 0 {
+                // `tmutil snapshot` is the undocumented fallback that works
+                // without an active Time Machine configuration.
+                result = runCommand("/usr/bin/tmutil", ["snapshot"])
             }
-            Thread.sleep(forTimeInterval: 0.5)
-        }
-        if let date = Self.date(fromSnapshotName: name) {
-            let entry = SnapshotEntry(name: name, uuid: "", date: date)
-            appendLog("snapshot created (uuid unknown): \(name)")
-            return entry
+            guard result.status == 0 else {
+                appendLog("snapshot create failed: \(result.output.trimmingCharacters(in: .whitespacesAndNewlines))")
+                return nil
+            }
+            // Output contains: "Created local snapshot with date: 2026-11-29-122530"
+            guard let stamp = Self.snapshotStamp(in: result.output) else {
+                appendLog("snapshot create: could not parse date from output")
+                return nil
+            }
+            let name = "com.apple.TimeMachine.\(stamp).local"
+            // diskutil's list lags a moment behind the creation.
+            var adopted: SnapshotEntry?
+            var collided = false
+            for _ in 0..<5 {
+                if let found = listSnapshots().first(where: { $0.name == name }) {
+                    if before.contains(name) {
+                        collided = true   // pre-existing — not ours to keep
+                    } else {
+                        adopted = found
+                    }
+                    break
+                }
+                Thread.sleep(forTimeInterval: 0.5)
+            }
+            if let adopted {
+                appendLog("snapshot created: \(name)")
+                return adopted
+            }
+            if collided {
+                if attempt < 2 {
+                    appendLog("snapshot create: \(name) pre-existed — retrying next second")
+                    Thread.sleep(forTimeInterval: 1.05)
+                    continue
+                }
+                appendLog("snapshot create: \(name) pre-existed twice — giving up")
+                return nil
+            }
+            if let date = Self.date(fromSnapshotName: name) {
+                let entry = SnapshotEntry(name: name, uuid: "", date: date)
+                appendLog("snapshot created (uuid unknown): \(name)")
+                return entry
+            }
+            return nil
         }
         return nil
     }
@@ -332,6 +393,7 @@ final class BackupManager {
     /// it. There is no bypass: a launchd job runs as the same user and hits
     /// the same TCC check (verified live).
     func mountSnapshot(_ name: String) -> String? {
+        lastMountDenied = false
         let mountPoint = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Caches/SplashBar/Snapshot")
         // Clean a stale mount first (umount is a no-op if nothing is mounted).
@@ -377,6 +439,9 @@ final class BackupManager {
         // mount error dialog instead tells the user how to re-grant access.
         appendLog("mount failed: " +
                   result.output.trimmingCharacters(in: .whitespacesAndNewlines))
+        if result.output.localizedCaseInsensitiveContains("not permitted") {
+            lastMountDenied = true   // TCC denial — Full Disk Access missing
+        }
         return nil
     }
 
@@ -474,16 +539,20 @@ final class BackupManager {
     /// Verifies the whole snapshot chain works on this machine: create,
     /// mount, inspect, unmount, delete. Safe to run at startup.
     func runSelfTest() -> Bool {
+        lastSelfTestFailure = nil
         guard discoverDataVolume() != nil else {
             appendLog("selftest: no APFS data volume found")
+            lastSelfTestFailure = .noDataVolume
             return false
         }
         guard let probe = createSnapshot() else {
             appendLog("selftest: snapshot creation failed")
+            lastSelfTestFailure = .createFailed
             return false
         }
         guard let mountPoint = mountSnapshot(probe.name) else {
             appendLog("selftest: mount failed")
+            lastSelfTestFailure = lastMountDenied ? .mountDenied : .mountFailed
             deleteSnapshot(probe)
             return false
         }
@@ -494,6 +563,7 @@ final class BackupManager {
         unmountSnapshot()
         deleteSnapshot(probe)
         appendLog(ok ? "selftest: OK" : "selftest: mount content missing")
+        if !ok { lastSelfTestFailure = .contentMissing }
         return ok
     }
 

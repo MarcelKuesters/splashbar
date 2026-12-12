@@ -183,7 +183,9 @@ worst case.
   and the anchor stay restorable.
 - **Rhythm:** roughly hourly, plus a daily anchor. The last 24 hourly and
   7 daily snapshots are kept. The first activation runs a self-test
-  (create, mount, check, delete); Time Machine itself is irrelevant.
+  (create, mount, check, delete), and so does every re-activation after a
+  failed one; a denied mount shows the Full-Disk-Access re-grant steps
+  instead of the generic hint. Time Machine itself is irrelevant.
 - **Protected paths:** `~/.hermes`, `~/.splashbar`,
   `~/Library/Application Support/splash` and the model cache.
 - **Last known good:** the anchor that last passed the health checks

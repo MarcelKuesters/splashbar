@@ -219,8 +219,10 @@ Sekunden.
   die Schritte (Systemeinstellungen → Datenschutz & Sicherheit →
   Festplattenvollzugriff → SplashBar aus/an → App neu starten).
 - **Selbsttest:** Bei der ersten Aktivierung des Schalters (Snapshot
-  anlegen/mounten/prüfen/löschen) und per CLI. Nur auf echtem APFS
-  verfügbar.
+  anlegen/mounten/prüfen/löschen), bei jeder Reaktivierung nach einem
+  Fehlschlag und per CLI. Verweigert macOS das Mounten, zeigt der Dialog
+  die Schritte zum Neuerteilen des Festplattenvollzugriffs; sonst — z. B.
+  in einer VM ohne echtes APFS — einen allgemeinen Hinweis.
 - **Zustand sichern …:** TAR-Export aller Pfade nach
   `~/SplashBar-Backups/` (Modell-Cache optional) — die Ebene für
   Plattenfehler und Transport, die Snapshots nicht abdecken.

@@ -258,6 +258,16 @@ Then simply start the restore again.";
 "restore.error.none.anchor" = "No “last known good” anchor yet. The timer sets it as soon as both services are healthy.";
 "setup.backup.title" = "Hermes backup: self-test failed";
 "setup.backup.fail" = "The APFS self-test failed — snapshots cannot (yet) be created. See the backup log for details. Snapshots only work on real APFS (no VMs with virtual disks).";
+"setup.backup.fda.title" = "Hermes backup: Full Disk Access missing";
+"setup.backup.fda" = "The self-test could not mount the snapshot because macOS denied SplashBar read access (Full Disk Access). This is a permissions problem, not an APFS problem — snapshots are still being created. After every app update macOS re-confirms the permission; this is not a serious security risk, just read access to your own disk.
+
+How to fix it:
+1. Open System Settings
+2. Privacy & Security → Full Disk Access
+3. Turn SplashBar off and on again (enter your password)
+4. Quit and restart SplashBar
+
+Then activate the automatic snapshots again — the self-test runs once more automatically.";
 "backup.path.archive" = "Extracting archive";
 "menu.backup.import" = "Restore state from archive …";
 "import.title" = "Restore state from archive";

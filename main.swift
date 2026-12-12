@@ -2999,7 +2999,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc func toggleAutoSnapshots() {
         let manager = BackupManager.shared
         let turningOn = !manager.autoSnapshotsEnabled
-        if turningOn, !manager.isConfigured {
+        // The self-test can take seconds — first activation AND re-activation
+        // after a failed one (the dialog's retry path) both go the background
+        // route, so the main thread never blocks on tmutil/mount.
+        if turningOn, (!manager.isConfigured || manager.selfTestResult == false) {
             autosnapItem?.isEnabled = false
             DispatchQueue.global(qos: .utility).async { [weak self] in
                 let passed = manager.setAutoSnapshots(true)
@@ -3008,8 +3011,15 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     self?.updateBackupMenuItems()
                     if passed == false {
                         let alert = NSAlert()
-                        alert.messageText = tr("setup.backup.title")
-                        alert.informativeText = tr("setup.backup.fail")
+                        if manager.lastSelfTestFailure == .mountDenied {
+                            // TCC denial — show the Full Disk Access remedy
+                            // instead of the generic "real APFS only" hint.
+                            alert.messageText = tr("setup.backup.fda.title")
+                            alert.informativeText = tr("setup.backup.fda")
+                        } else {
+                            alert.messageText = tr("setup.backup.title")
+                            alert.informativeText = tr("setup.backup.fail")
+                        }
                         self?.runClosableAlert(alert)
                     }
                 }
@@ -3997,7 +4007,13 @@ if CommandLine.arguments.contains("--self-test") ||
     manager.configure(serverURL: SplashBarSettings.defaultServerURL)
     if CommandLine.arguments.contains("--self-test") {
         let passed = manager.enable()
-        print(passed ? "SELF_TEST_OK" : "SELF_TEST_FAILED")
+        if passed {
+            print("SELF_TEST_OK")
+        } else {
+            // The reason matters: mount_denied = Full Disk Access missing
+            // (fix via System Settings, then re-run), not a volume problem.
+            print("SELF_TEST_FAILED \(manager.lastSelfTestFailure?.rawValue ?? "unknown")")
+        }
     } else if CommandLine.arguments.contains("--snapshot") {
         // manualSnapshot completes on the main queue — spin the run loop
         // until the entry arrives (the app loop never starts in CLI mode).
