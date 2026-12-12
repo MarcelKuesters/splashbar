@@ -254,6 +254,16 @@ Relancez ensuite simplement la restauration.";
 "restore.error.none.anchor" = "Aucun ancrage « dernier bon état » pour l’instant. Le minuteur le définit dès que les deux services sont sains.";
 "setup.backup.title" = "Sauvegarde Hermes : auto-test échoué";
 "setup.backup.fail" = "L’auto-test APFS a échoué — les instantanés ne peuvent pas (encore) être créés. Voir le journal de sauvegarde. Les instantanés ne fonctionnent que sur APFS réel (pas de VM avec disques virtuels).";
+"setup.backup.fda.title" = "Sauvegarde Hermes : accès complet au disque manquant";
+"setup.backup.fda" = "L’auto-test n’a pas pu monter l’instantané car macOS a refusé à SplashBar l’accès en lecture (accès complet au disque). C’est un problème d’autorisation, pas un problème d’APFS — les instantanés continuent d’être créés. Après chaque mise à jour de l’app, macOS redemande cette autorisation ; ce n’est pas un risque de sécurité grave, juste un accès en lecture à votre propre disque.
+
+Pour corriger :
+1. Ouvrez Réglages Système
+2. Confidentialité et sécurité → Accès complet au disque
+3. Désactivez puis réactivez SplashBar (saisissez votre mot de passe)
+4. Quittez et relancez SplashBar
+
+Ensuite, réactivez les instantanés automatiques — l’auto-test sera relancé automatiquement.";
 "backup.path.archive" = "Extraction de l'archive";
 "menu.backup.import" = "Restaurer l'état depuis une archive …";
 "import.title" = "Restaurer l'état depuis une archive";

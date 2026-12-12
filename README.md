@@ -225,9 +225,12 @@ snapshots** item in the **Backup** submenu (checkmark = on) turns the
 automatic backup on; the app then creates a local snapshot of the data
 volume roughly hourly, plus a daily anchor. The last 24 hourly and 7 daily
 snapshots are kept. On the first activation the app runs a self-test
-(create, mount, check, delete a snapshot); if it fails — e.g. on a VM
-without real APFS — you get a hint and can inspect the **Backup log**.
-Turning it off stops future snapshots only — existing ones stay restorable.
+(create, mount, check, delete a snapshot); if it fails, the hint names
+the concrete cause — a denied mount means Full Disk Access is missing
+(the dialog explains the re-grant steps), otherwise (e.g. a VM without
+real APFS) it points at the volume. Details are in the **Backup log**;
+switching the item off and on again repeats the self-test. Turning it
+off stops future snapshots only — existing ones stay restorable.
 
 **What is protected:** `~/.hermes`, `~/.splashbar`,
 `~/Library/Application Support/splash` and the model cache

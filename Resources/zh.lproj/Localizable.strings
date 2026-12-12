@@ -254,6 +254,16 @@
 "restore.error.none.anchor" = "尚未设置“上次正常状态”锚点。两个服务健康后，计时器会自动设置。";
 "setup.backup.title" = "Hermes 备份：自检失败";
 "setup.backup.fail" = "APFS 自检失败——（暂时）无法创建快照。详情见备份日志。快照仅在真实 APFS 上可用（不支持虚拟磁盘的虚拟机）。";
+"setup.backup.fda.title" = "Hermes 备份：缺少完全磁盘访问权限";
+"setup.backup.fda" = "自检无法挂载快照，因为 macOS 拒绝了 SplashBar 的读取访问（完全磁盘访问权限）。这是权限问题，不是 APFS 问题——快照仍会正常创建。每次应用更新后，macOS 都会重新确认此权限；这并不是严重的安全风险，只是读取自己磁盘的权限。
+
+修复方法：
+1. 打开系统设置
+2. 隐私与安全性 → 完全磁盘访问权限
+3. 关闭 SplashBar 再重新开启（输入密码）
+4. 退出 SplashBar 并重新启动
+
+然后重新开启自动快照——自检会自动再运行一次。";
 "backup.path.archive" = "正在解压归档";
 "menu.backup.import" = "从归档恢复状态 …";
 "import.title" = "从归档恢复状态";

@@ -233,10 +233,13 @@ Sicherung **aus**. Über den Menüpunkt **Autosnapshots** im Untermenü
 ~Stunde einen lokalen Snapshot des Datenvolumens an, zusätzlich täglich
 einen Anker. Gespeichert werden die letzten 24 stündlichen und 7 täglichen
 Snapshots. Beim ersten Einschalten führt die App einen Selbsttest durch
-(Snapshot anlegen, mounten, prüfen, löschen); schlägt er fehl — z. B. in
-einer VM ohne echtes APFS — erhältst du einen Hinweis und kannst die
-Details im **Backup-Log** sehen. Ausgeschaltet stoppt sie nur zukünftige
-Snapshots — bestehende bleiben wiederherstellbar.
+(Snapshot anlegen, mounten, prüfen, löschen); schlägt er fehl, nennt der
+Hinweis den konkreten Grund: verweigert macOS das Mounten, fehlt der
+Festplattenvollzugriff — der Dialog erklärt die Schritte zum Neuerteilen;
+sonst (z. B. in einer VM ohne echtes APFS) weist er auf die Ursache hin.
+Details stehen im **Backup-Log**; ein Aus-/Wieder-Einschalten des
+Schalters wiederholt den Selbsttest. Ausgeschaltet stoppt sie nur
+zukünftige Snapshots — bestehende bleiben wiederherstellbar.
 
 **Was geschützt ist:** `~/.hermes`, `~/.splashbar`,
 `~/Library/Application Support/splash` und der Modell-Cache

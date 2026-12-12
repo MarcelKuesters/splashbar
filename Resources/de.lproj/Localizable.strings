@@ -258,6 +258,16 @@ Danach die Wiederherstellung einfach noch einmal starten.";
 "restore.error.none.anchor" = "Noch kein „zuletzt bekannt gut“-Anker gesetzt. Der Timer legt ihn an, sobald beide Services gesund sind.";
 "setup.backup.title" = "Hermes-Backup: Selbsttest fehlgeschlagen";
 "setup.backup.fail" = "Der APFS-Selbsttest ist fehlgeschlagen — Snapshots können (noch) nicht angelegt werden. Details im Backup-Log. Snapshots funktionieren nur auf echtem APFS (keine VM mit virtuellen Festplatten).";
+"setup.backup.fda.title" = "Hermes-Backup: Festplattenvollzugriff fehlt";
+"setup.backup.fda" = "Der Selbsttest konnte den Snapshot nicht mounten, weil macOS SplashBar den Lesezugriff verweigert (Festplattenvollzugriff). Das ist ein Berechtigungsproblem, kein APFS-Problem — die Snapshots werden weiterhin angelegt. Nach jedem App-Update muss macOS die Berechtigung neu bestätigen; das ist kein schwerwiegendes Sicherheitsrisiko, nur ein Laufwerk-Lesezugriff.
+
+So behebst du es:
+1. Systemeinstellungen öffnen
+2. Datenschutz & Sicherheit → Festplattenvollzugriff
+3. SplashBar ausschalten und wieder einschalten (Passwort eingeben)
+4. SplashBar beenden und neu starten
+
+Danach die Autosnapshots erneut aktivieren — der Selbsttest läuft dann automatisch noch einmal.";
 "backup.path.archive" = "Archiv entpacken";
 "menu.backup.import" = "Zustand wiederherstellen …";
 "import.title" = "Zustand aus Sicherung wiederherstellen";

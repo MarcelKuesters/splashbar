@@ -254,6 +254,16 @@ Después simplemente inicia la restauración de nuevo.";
 "restore.error.none.anchor" = "Todavía no hay anclaje de «último buen estado». El temporizador lo fija en cuanto ambos servicios están sanos.";
 "setup.backup.title" = "Copia de Hermes: auto-prueba fallida";
 "setup.backup.fail" = "La auto-prueba APFS falló — no se pueden (todavía) crear instantáneas. Consulta el registro de copias. Las instantáneas solo funcionan en APFS real (no en VMs con discos virtuales).";
+"setup.backup.fda.title" = "Copia de Hermes: falta acceso completo al disco";
+"setup.backup.fda" = "La auto-prueba no pudo montar la instantánea porque macOS denegó a SplashBar el acceso de lectura (acceso completo al disco). Es un problema de permisos, no de APFS — las instantáneas se siguen creando. Tras cada actualización de la app, macOS vuelve a pedir esta autorización; no es un riesgo de seguridad grave, solo acceso de lectura a tu propio disco.
+
+Cómo solucionarlo:
+1. Abre Ajustes del Sistema
+2. Privacidad y seguridad → Acceso completo al disco
+3. Desactiva y vuelve a activar SplashBar (introduce tu contraseña)
+4. Cierra y vuelve a abrir SplashBar
+
+Después, activa de nuevo las instantáneas automáticas — la auto-prueba se ejecutará otra vez automáticamente.";
 "backup.path.archive" = "Extrayendo archivo";
 "menu.backup.import" = "Restaurar estado desde archivo …";
 "import.title" = "Restaurar estado desde archivo";
