@@ -69,14 +69,9 @@ struct ModelCatalog {
 
             // Ternary-Bonsai-2.5-27B — Agentic, smallest download; ternary
             // quantization of Qwen3.8-27B, uses that family's draft
-            Entry(id: "prism-ml/Ternary-Bonsai-2.5-27B-gguf:PQ2_0", name: "Ternary-Bonsai-2.5-27B",
+            Entry(id: "prism-ml/Ternary-Bonsai-2.5-27B-GGUF:PQ2_0", name: "Ternary-Bonsai-2.5-27B",
                   memoryGB: 24, downloadGB: 12,
-                  aboutKey: "model.about.agentsmallest", isMLX: false),
-
-            // Ternary-Bonsai-2-27B — Smallest download
-            Entry(id: "prism-ml/Ternary-Bonsai-2-27B-gguf:PQ2_0", name: "Ternary-Bonsai-2-27B",
-                  memoryGB: 24, downloadGB: 12,
-                  aboutKey: "model.about.smallest", isMLX: false)
+                  aboutKey: "model.about.agentsmallest", isMLX: false)
         ]
     }
 

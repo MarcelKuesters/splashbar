@@ -75,8 +75,8 @@ backup log. In **External agent — read-only** mode the watchdog is off
 
 The menu opens a dedicated download window — not part of the settings —
 with a catalog of the supported GGUF models (Qwen4-35B-A3B, Qwen3.6-35B-A3B,
-Qwen3.8-27B, Inkling-2-Mini, Ternary-Bonsai-2.5-27B, Ternary-Bonsai-2-27B —
-the mirror of Splash 1.8.0's suggested-models.tsv) and the smaller quant
+Qwen3.8-27B, Inkling-2-Mini, Ternary-Bonsai-2.5-27B —
+the mirror of Splash 1.8.1's suggested-models.tsv) and the smaller quant
 variants for 24 GB Macs. Each row states its download size and RAM
 requirement, and the catalog picks, per model, the variant that fits the
 Mac's memory.
@@ -84,8 +84,8 @@ Mac's memory.
 - A download fetches the **complete package**: the variant's GGUF, exactly
   one vision projector (a GGUF whose name holds `mmproj`, BF16 preferred)
   and the DFlash2 draft of the family the engine reports for the model
-  (Ternary-Bonsai-2-27B and -2.5-27B are ternary quantizations of
-  Qwen3.8-27B and use its draft; Inkling-2-Mini has its own draft at
+  (Ternary-Bonsai-2.5-27B is a ternary quantization of
+  Qwen3.8-27B and uses its draft; Inkling-2-Mini has its own draft at
   incoai).
 - Files land in the standard Hugging Face hub cache
   (`blobs/<sha256>` + snapshot symlinks + `refs/main`), verified against

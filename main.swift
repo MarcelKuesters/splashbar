@@ -2781,8 +2781,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         var dirs = [cache.appendingPathComponent(
             "models--" + repo.replacingOccurrences(of: "/", with: "--"))]
         // The draft lives in its own repo, named after the REPORTED family
-        // (see draftFamilyOverrides — Ternary-Bonsai maps to Qwen3.8-27B,
-        // Qwen4 to RadixArk's draft repository).
+        // (see draftFamilyOverrides — Ternary-Bonsai maps to Qwen3.8-27B;
+        // Qwen4 needs no override, its draft lives at incoai since 1.8.0).
         let draft = cache.appendingPathComponent(draftCacheFolder(for: raw))
         if FileManager.default.fileExists(atPath: draft.path) {
             dirs.append(draft)
