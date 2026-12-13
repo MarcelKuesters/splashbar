@@ -10,7 +10,7 @@ permissions:
 # Bundled Splash standard runtime — fetched at release time, never committed
 # (Resources/splash-versions/ is git-excluded; see .git/info/exclude).
 env:
-  SPLASH_BUNDLE_VERSION: "1.8.0"
+  SPLASH_BUNDLE_VERSION: "1.8.1"
 
 jobs:
   build-and-release:
@@ -69,51 +69,41 @@ jobs:
             SplashBar.dmg
             SplashBar.dmg.sha256
           body: |
-            **Neu in 1.4.1 — Selbsttest-Dialog nennt den echten Grund, Snapshot-Kollisions-Schutz**
+            **Neu in 1.4.2 — Splash 1.8.1 gebündelt, Modellkatalog synchronisiert**
 
-            - **Selbsttest-Fehlerdialog nennt die Ursache:** Verweigert macOS das
-              Mounten des Snapshots („Operation not permitted"), fehlt meist der
-              Festplattenvollzugriff — nach einer frischen Installation oder einem
-              App-Update muss macOS diese Berechtigung neu bestätigen. Der Dialog
-              zeigt jetzt genau die Schritte zum Neuerteilen (Systemeinstellungen →
-              Datenschutz & Sicherheit → Festplattenvollzugriff → SplashBar aus/an →
-              App neu starten) statt des bisherigen VM-Hinweises. Der allgemeine
-              Hinweis bleibt für echte Volumen-Probleme (z. B. VMs ohne echtes APFS).
-            - **Snapshot-Kollisions-Schutz:** `tmutil` benennt Snapshots nach der
-              Sekunde; ein zweiter Aufruf in derselben Sekunde meldet Erfolg, erzeugt
-              aber nichts. Selbsttest und erster Timer-Tick konnten sich so denselben
-              Snapshot holen — das Aufräumen des Selbsttests löschte danach den
-              frischen „Zuletzt bekannt gut"-Anker. `createSnapshot` übernimmt jetzt
-              nur noch wirklich neue Snapshots und wiederholt bei einer Kollision in
-              der nächsten Sekunde (max. 3 Versuche); der Selbsttest läuft
-              serialisiert über die Backup-Queue.
-            - **Erneutes Aktivieren wiederholt den Selbsttest:** Nach einem Fehlschlag
-              genügt Autosnapshots aus-/wieder an — der Selbsttest läuft dann
-              automatisch noch einmal. Die CLI `--self-test` meldet zusätzlich den
-              Fehlergrund (`SELF_TEST_FAILED mount_denied`).
+            - **Splash 1.8.1 als gebündelte Standard-Runtime** (statt 1.8.0):
+              bis zu 11 % schnellerer Qwen4-Decode (Benchmark: 231 → 256 tok/s
+              auf einem 36-GB-M5-Max mit Qwen4-35B-A3B), deutlich höhere
+              Prompt-Cache-Trefferquoten (63 → 89 %), bessere Nebenläufigkeit
+              unter Speichergedruck, Reparatur unterbrochener Downloads,
+              Energy Mode (GPU-Last live regulierbar) und Runtime-LoRA.
+            - **Modellkatalog an Splash 1.8.1 angeglichen:** Ternary-Bonsai-2-27B
+              entfällt (von Upstream aus dem Katalog genommen), Ternary-Bonsai-
+              2.5-27B führt die kanonische Repo-Schreibweise `-GGUF`.
+            - **Qwen4-Draft-Korrektur:** der DFlash2-Draft von Qwen4-35B-A3B
+              liegt seit Splash 1.8.0 bei `incoai/Qwen4-35B-A3B-DFlash2`
+              (RadixArk ist nur noch Former-Draft). Veraltete Override-Einträge
+              könnten Offline-Downloads und den Backup-Scope aufs alte Repo
+              gerichtet haben — entfällt; der Standardpfad löst jetzt korrekt auf.
 
             ---
 
-            **What's new in 1.4.1 — self-test dialog names the real cause, snapshot collision guard**
+            **What's new in 1.4.2 — Splash 1.8.1 bundled, model catalog synced**
 
-            - **Self-test failure dialog names the cause:** when macOS denies mounting
-              the snapshot ("Operation not permitted"), Full Disk Access is typically
-              missing — after a fresh install or an app update macOS re-confirms this
-              permission. The dialog now shows the exact steps to re-grant it (System
-              Settings → Privacy & Security → Full Disk Access → toggle SplashBar
-              off/on → restart the app) instead of the old VM hint. The generic hint
-              stays for genuine volume problems (e.g. VMs without real APFS).
-            - **Snapshot collision guard:** `tmutil` names snapshots by the second; a
-              second call within the same second reports success without creating
-              anything. The self-test probe and the first timer tick could adopt the
-              same snapshot — the probe's cleanup then deleted the fresh "last known
-              good" anchor. `createSnapshot` now only adopts genuinely new snapshots
-              and retries in the next second on a collision (max 3 attempts); the
-              self-test runs serialized on the backup queue.
-            - **Re-activating repeats the self-test:** after a failure, toggling
-              automatic snapshots off/on is enough — the self-test then runs once more
-              automatically. The CLI `--self-test` also reports the failure reason
-              (`SELF_TEST_FAILED mount_denied`).
+            - **Splash 1.8.1 as the bundled standard runtime** (instead of
+              1.8.0): up to 11% faster Qwen4 decode (benchmark: 231 → 256 tok/s
+              on a 36 GB M5 Max with Qwen4-35B-A3B), much higher prompt-cache
+              hit rates (63 → 89%), better concurrency under memory pressure,
+              repair of interrupted downloads, Energy Mode (live GPU-share
+              control) and runtime LoRA.
+            - **Model catalog aligned with Splash 1.8.1:** Ternary-Bonsai-2-27B
+              is gone (dropped upstream), Ternary-Bonsai-2.5-27B uses the
+              canonical `-GGUF` repo spelling.
+            - **Qwen4 draft fix:** Qwen4-35B-A3B's DFlash2 draft lives at
+              `incoai/Qwen4-35B-A3B-DFlash2` since Splash 1.8.0 (RadixArk is
+              only a former draft). A stale override could have pointed offline
+              downloads and the backup's draft-cache scope at the old repo —
+              removed; the default path now resolves correctly.
 
             **Install:** open the DMG and drag **SplashBar** into **Applications**.
 
@@ -122,6 +112,6 @@ jobs:
             time. Right-click the app in Applications → **Open** → confirm
             once; from then on it starts normally.
 
-            Requires **macOS 26.4+**. The standard Splash 1.8.0 runtime is
+            Requires **macOS 26.4+**. The standard Splash 1.8.1 runtime is
             bundled — no separate Splash installation needed. Additional
             versions stay optional downloads in the app's version menu.

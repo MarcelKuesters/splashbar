@@ -453,8 +453,11 @@ let draftFamilyOverrides: [String: String] = [
     "Ternary-Bonsai-2-27B": "Qwen3.8-27B",
     // Ternary-Bonsai-2.5-27B: same story — its base_model is Qwen/Qwen3.8-27B.
     "Ternary-Bonsai-2.5-27B": "Qwen3.8-27B",
-    // Qwen4's DFlash2 draft is published by RadixArk, not under incoai.
-    "Qwen4-35B-A3B": "RadixArk/Qwen4-35B-A3B-Dflash2",
+    // Qwen4 needs NO override: since Splash 1.8.0 its DFlash2 draft lives at
+    // incoai/Qwen4-35B-A3B-DFlash2 (RadixArk's is a former_drafts entry) —
+    // the default incoai/<family>-DFlash2 resolves it correctly. A stale
+    // RadixArk override here would point offline downloads and the backup's
+    // draft-cache scope at a repo the engine no longer uses.
 ]
 
 /// The draft repository ID Splash resolves for a model ID's family: the

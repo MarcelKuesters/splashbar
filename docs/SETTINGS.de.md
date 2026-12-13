@@ -78,16 +78,16 @@ der Watchdog aus (du besitzt den Lebenszyklus).
 Der Menüeintrag öffnet ein eigenes Download-Fenster — kein Teil der
 Einstellungen — mit dem Katalog der unterstützten GGUF-Modelle
 (Qwen4-35B-A3B, Qwen3.6-35B-A3B, Qwen3.8-27B, Inkling-2-Mini,
-Ternary-Bonsai-2.5-27B, Ternary-Bonsai-2-27B — Spiegel der
-suggested-models.tsv von Splash 1.8.0). Jede Zeile 
+Ternary-Bonsai-2.5-27B — Spiegel der
+suggested-models.tsv von Splash 1.8.1). Jede Zeile
 nennt Downloadgröße und RAM-Bedarf; pro Modell wählt der Katalog 
 die Variante, die zum Arbeitsspeicher des Macs passt.
 
 - Ein Download holt das **komplette Paket**: das GGUF der Variante, genau
   einen Vision-Projector (ein GGUF, dessen Name `mmproj` enthält, BF16
   bevorzugt) und den DFlash2-Draft der Familie, die die Engine für das
-  Modell meldet (Ternary-Bonsai-2-27B und -2.5-27B sind Ternary-Quantisierungen
-  von Qwen3.8-27B und nutzen deren Draft; Inkling-2-Mini hat einen eigenen
+  Modell meldet (Ternary-Bonsai-2.5-27B ist eine Ternary-Quantisierung
+  von Qwen3.8-27B und nutzt deren Draft; Inkling-2-Mini hat einen eigenen
   Draft bei incoai).
 - Die Dateien landen im Standard-Hugging-Face-Hub-Cache
   (`blobs/<sha256>` + Snapshot-Symlinks + `refs/main`), geprüft gegen die

@@ -104,7 +104,7 @@ Speicherbezug, dem Versionswechsel und der Modell-Sicherung bevorzugst.
 ## Voraussetzungen
 
 - macOS 26.4+ (entspricht der Splash-Engine)
-- [Splash](https://github.com/incoai/splash) — **SplashBar bringt Splash 1.8.0
+- [Splash](https://github.com/incoai/splash) — **SplashBar bringt Splash 1.8.1
   gebündelt mit**: die gebündelte Version ist die Standard-Version und läuft
   direkt aus dem App-Bundle — weder Vor-Installation noch Download noch
   Netzwerk nötig. Alternativ zeige sie auf ein bereits installiertes und als
