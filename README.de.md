@@ -229,8 +229,8 @@ toten-Fall.
 
 **Automatische Snapshots (opt-in):** Standardmäßig ist die automatische
 Sicherung **aus**. Über den Menüpunkt **Autosnapshots** im Untermenü
-**Backup** (Häkchen = an) schaltest du sie ein; die App legt dann alle
-~Stunde einen lokalen Snapshot des Datenvolumens an, zusätzlich täglich
+**Backup** (Häkchen = an) schaltest du sie ein; die App legt dann jede
+Stunde einen lokalen Snapshot des Datenvolumens an, zusätzlich täglich
 einen Anker. Gespeichert werden die letzten 24 stündlichen und 7 täglichen
 Snapshots. Beim ersten Einschalten führt die App einen Selbsttest durch
 (Snapshot anlegen, mounten, prüfen, löschen); schlägt er fehl, nennt der
