@@ -196,7 +196,7 @@ Sekunden.
   Menüpunkt **Autosnapshots** im Untermenü **Backup** (Häkchen = an)
   schaltet sie ein und aus. Ausgeschaltet stoppt das nur zukünftige
   Snapshots — bestehende Snapshots und der Anker bleiben wiederherstellbar.
-- **Rhythmus:** ~stündlich (24 gehalten) plus ein täglicher Anker nach
+- **Rhythmus:** stündlich (24 gehalten) plus ein täglicher Anker nach
   03:00 (7 gehalten). Die App startet dafür nichts Externes — der Timer
   läuft im Menü-Refresh, Time Machine ist irrelevant.
 - **Gesicherte Pfade:** `~/.hermes`, `~/.splashbar`,
