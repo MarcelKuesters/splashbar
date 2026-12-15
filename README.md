@@ -100,7 +100,7 @@ backup/restore.
 
 - macOS 26.4+ (matching the Splash engine)
 - [Splash](https://github.com/incoai/splash) — **SplashBar ships with Splash
-  1.8.1 bundled**: the bundled version is the standard and runs straight from
+  1.8.2 bundled**: the bundled version is the standard and runs straight from
   the app bundle, no pre-install, no download, no network needed. Alternatively
   point it at a Splash already installed and running as the launchd agent
   `local.llm.splash`, or pick stable GitHub releases in the version menu —
