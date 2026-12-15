@@ -2,9 +2,11 @@
 
 **Language: English | [Deutsch](SETTINGS.de.md)**
 
-SplashBar is a **controller**, not a server: it contains no inference engine of
-its own. It works on top of two independent subsystems, and almost every
-setting belongs to exactly one of them:
+SplashBar is a **controller** for a local Splash inference server — and it
+brings the standard runtime along: Splash 1.8.2 is bundled under
+`Contents/Resources/splash-versions/` and runs straight from the app, with no
+separate install needed. It works on top of two independent subsystems, and
+almost every setting belongs to exactly one of them:
 
 ```
         SplashBar app (menu bar)
@@ -30,7 +32,7 @@ There are 15 settings in 6 groups.
 | Setting | Default | What it does |
 |---|---|---|
 | **Server URL** | `http://127.0.0.1:8080` | Target of the health check (`GET /v1/models`), the model picker, and the chat shortcut. **Important:** if the URL does not point at localhost/127.0.0.1, the LaunchAgent features (start, stop, model, context) are disabled with a warning — launchd can only manage local services |
-| **API timeout** | 2 s | Time budget for the health probe (`curl -m`). Exceeded → red dot "unreachable". Deliberately low, so a *dead* server shows red instead of "slow" |
+| **API timeout** | 2 s | Time budget for the health probe (`URLSession`, timeout set in code). No 200 back within the budget → the server counts as not answering: the dot shows orange (loading) while the launchd process is alive, gray (stopped) once it is gone. Deliberately low, so a dead server is shown as such quickly instead of appearing slow |
 | **Refresh interval** | 5 s | How often the app polls for status, footprint, and the loaded model. Larger = quieter, smaller = fresher |
 
 ## 3. Launch — "how does the server start?" (localhost only)
@@ -127,7 +129,7 @@ is plain text (see above).
 
 | Setting | Default | What it does |
 |---|---|---|
-| **Idle threshold** | 3.0 GB | Footprint cutoff: the server is running but its peak RAM stays *below* this line and no request is active → "idle" (green, dim). Above it → "busy" (green). On a machine whose model footprint at rest is higher than the default, raise the value to match |
+| **Idle threshold** | 3.0 GB | Footprint cutoff: the server is running but its peak RAM stays *below* this line and no request is active → "idle" (blue). Above it → "busy" (green). On a machine whose model footprint at rest is higher than the default, raise the value to match |
 
 ## How "Save" works
 
@@ -136,9 +138,9 @@ Save → validate everything → ① app settings into UserDefaults
                                     (defaults read local.splashbar,
                                      incl. launch-at-login)
                            → ② rewrite the LaunchAgent plist
-                              (--model, --max-context, --api-key,
+                              (--model, --max-context, --api-key (pre-1.8),
                                --allowed-host, log path, label,
-                               EnvironmentVariables: HF_HUB_CACHE)
+                               EnvironmentVariables: HF_HUB_CACHE + SPLASH_API_KEY on 1.8.0+)
                            → ③ "Apply and restart?"
                                → "save, apply later" defers the restart;
                                "apply" = stop + bootout + bootstrap
@@ -181,7 +183,7 @@ worst case.
   snapshots** item in the **Backup** submenu (checkmark = on) turns them
   on and off. Switching off only stops future snapshots — existing ones
   and the anchor stay restorable.
-- **Rhythm:** roughly hourly, plus a daily anchor. The last 24 hourly and
+- **Rhythm:** hourly, plus a daily anchor. The last 24 hourly and
   7 daily snapshots are kept. The first activation runs a self-test
   (create, mount, check, delete), and so does every re-activation after a
   failed one; a denied mount shows the Full-Disk-Access re-grant steps

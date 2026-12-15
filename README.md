@@ -57,7 +57,7 @@ that, with Qwen4-35B-A3B, is no longer too dumb to handle my daily tasks. :-)
 - Downloads models from Hugging Face with live progress and SHA-256
   verification — each download fetches the complete package (the GGUF, its
   vision projector and the family's DFlash2 draft — for Qwen4 that lives at
-  RadixArk) and places it in the standard Hub cache, where Splash finds it
+  incoai) and places it in the standard Hub cache, where Splash finds it
   even offline. The catalog ships Qwen4-35B-A3B (1M-token context) with
   folder-split packages; the model picker derives `:VARIANT` ids from
   snapshot subfolders as well. Download sessions ignore the URL cache:
@@ -223,7 +223,7 @@ archive for the worst case.
 **Automatic snapshots (opt-in):** off by default. The **Automatic
 snapshots** item in the **Backup** submenu (checkmark = on) turns the
 automatic backup on; the app then creates a local snapshot of the data
-volume roughly hourly, plus a daily anchor. The last 24 hourly and 7 daily
+volume every hour, plus a daily anchor. The last 24 hourly and 7 daily
 snapshots are kept. On the first activation the app runs a self-test
 (create, mount, check, delete a snapshot); if it fails, the hint names
 the concrete cause — a denied mount means Full Disk Access is missing

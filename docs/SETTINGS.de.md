@@ -2,8 +2,10 @@
 
 **Sprache: [English](SETTINGS.md) | Deutsch**
 
-SplashBar ist ein **Controller**, kein Server: Es enthält keine eigene
-Inferenz-Engine. Es arbeitet auf zwei unabhängigen Untersystemen, und
+SplashBar ist ein **Controller** für einen lokalen Splash-Inferenzserver — und
+bringt die Standard-Runtime gleich mit: Splash 1.8.2 liegt gebündelt unter
+`Contents/Resources/splash-versions/` und läuft direkt aus der App, ohne
+separate Installation. Es arbeitet auf zwei unabhängigen Untersystemen, und
 fast jede Einstellung gehört genau zu einem davon:
 
 ```
@@ -30,7 +32,7 @@ Es gibt 15 Einstellungen in sechs Gruppen.
 | Einstellung | Standard | Was sie tut |
 |---|---|---|
 | **Server-URL** | `http://127.0.0.1:8080` | Ziel des Health-Checks (`GET /v1/models`), des Modell-Pickers und des Chat-Kurzbefehls. **Wichtig:** Zeigt die URL nicht auf localhost/127.0.0.1, werden die LaunchAgent-Funktionen (Start, Stopp, Modell, Kontext) mit einer Warnung deaktiviert — launchd kann nur lokale Dienste verwalten |
-| **API-Timeout** | 2 s | Zeitbudget für den Health-Check (`curl -m`). Überschritten → roter Punkt „nicht erreichbar". Bewusst niedrig, damit ein *toter* Server rot statt „langsam" anzeigt |
+| **API-Timeout** | 2 s | Zeitbudget für den Health-Check (`URLSession`, Timeout im Code gesetzt). Kommt nicht rechtzeitig ein 200 zurück, gilt der Server als nicht erreichbar: Der Punkt zeigt orange (lädt), solange der launchd-Prozess lebt, grau (gestoppt), sobald er fort ist. Bewusst niedrig, damit ein toter Server schnell als solcher erkannt wird und nicht als langsam durchgeht |
 | **Aktualisierungsintervall** | 5 s | Wie oft die App Status, Speicherbezug und geladenes Modell abfragt. Größer = ruhiger, kleiner = frischer |
 
 ## 3. Start — „Wie startet der Server?" (nur localhost)
@@ -131,7 +133,7 @@ API-Schlüssel selbst liegt verschlüsselt im Schlüsselbund, nur der
 
 | Einstellung | Standard | Was sie tut |
 |---|---|---|
-| **Idle-Grenze** | 3,0 GB | Footprint-Schwelle: Der Server läuft, aber sein RAM-Spitzenwert bleibt *unter* dieser Linie und keine Anfrage ist aktiv → „idle" (grün, gedimmt). Darüber → „aktiv" (grün). Auf einer Maschine, deren Modell-Ruhelage über dem Standard liegt, den Wert entsprechend anheben |
+| **Idle-Grenze** | 3,0 GB | Footprint-Schwelle: Der Server läuft, aber sein RAM-Spitzenwert bleibt *unter* dieser Linie und keine Anfrage ist aktiv → „idle" (blau). Darüber → „aktiv" (grün). Auf einer Maschine, deren Modell-Ruhelage über dem Standard liegt, den Wert entsprechend anheben |
 
 ## So funktioniert „Speichern"
 
@@ -140,11 +142,11 @@ Speichern → alles validieren → ① App-Einstellungen in UserDefaults
                                     (defaults read local.splashbar,
                                      inkl. Bei-der-Anmeldung-Starten)
                                       → ② LaunchAgent-plist neu schreiben
-                                         (--model, --max-context, --api-key,
+                                         (--model, --max-context, --api-key (vor 1.8),
                                           --allowed-host, Protokollpfad,
                                           Label,
                                           EnvironmentVariables:
-                                          HF_HUB_CACHE)
+                                          HF_HUB_CACHE + SPLASH_API_KEY ab 1.8.0)
                                       → ③ „Anwenden und neu starten?"
                                           → „speichern, später anwenden"
                                             verzögert den Neustart;

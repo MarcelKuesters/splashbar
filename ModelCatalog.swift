@@ -31,7 +31,7 @@ struct ModelCatalog {
     init() {
         // The models this app supports end to end — GGUF only (our
         // downloader fetches GGUF repos; MLX rows would download nothing).
-        // Mirrors the suggested-models.tsv of Splash 1.7.8. Beside the
+        // Mirrors the suggested-models.tsv of Splash 1.8.2. Beside the
         // 36 GB variants, the smaller quant variants stay listed so the
         // per-machine rule (suggestions) can offer Qwen on 24 GB Macs.
         // Flash-Next (64-113 GB) and Ornith (128 GB) fit no consumer Mac;
