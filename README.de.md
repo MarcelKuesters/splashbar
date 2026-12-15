@@ -60,7 +60,7 @@ mehr dümmer erledigt als nötig. :-)
 - Öffnet die Chat-Oberfläche unter `http://127.0.0.1:8080` sowie das Server-Protokoll
 - Lädt Modelle aus Hugging Face mit Live-Fortschritt und SHA-256-Prüfung —
   jeder Download holt das komplette Paket (das GGUF, seinen Vision-Projector
-  und den DFlash2-Draft der Familie — für Qwen4 liegt der bei RadixArk) und
+  und den DFlash2-Draft der Familie — für Qwen4 liegt der bei incoai) und
   legt es im Standard-Hub-Cache ab, wo Splash es auch offline findet.
   Der Katalog führt Qwen4-35B-A3B (1M-Kontext) mit Ordner-Split-Paketen
   inklusive — dafür leitet der Modell-Picker die `:VARIANT`-IDs auch aus
@@ -86,8 +86,8 @@ mehr dümmer erledigt als nötig. :-)
 - Legt in den Einstellungen fest, wo der Modell-Cache liegt (der
   Hugging-Face-Ordner, den Splash liest, übergeben als `HF_HUB_CACHE`)
 
-Keine Abhängigkeiten, kein Installer, kein eigener Daemon — eine Swift-Datei,
-gebaut mit dem Swift-Toolkit, das macOS mitliefert.
+Keine Abhängigkeiten, kein Installer, kein eigener Daemon — eine Handvoll
+Swift-Dateien, gebaut mit dem Swift-Toolkit, das macOS mitliefert.
 
 ### Verhältnis zu Splashs eigener Menüleisten-App
 
@@ -133,6 +133,7 @@ angewendet wird und wie „Speichern" auf den LaunchAgent durchwirkt.
 
 | Einstellung | Standard |
 |-------------|----------|
+| Bei der Anmeldung starten | Entspricht dem Zustand auf der Platte — steuert auch den Auto-Start des Splash-Executables bei der Anmeldung |
 | Server-URL (Chat und API-Health-Check) | `http://127.0.0.1:8080` |
 | Splash-LaunchAgent-Label | `local.llm.splash` |
 | Splash-LaunchAgent-Plist | `~/Library/LaunchAgents/local.llm.splash.plist` |
