@@ -1263,7 +1263,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return menuItem
     }
 
-    func menuWillOpen(_ menu: NSMenu) { refresh() }
+    func menuWillOpen(_ menu: NSMenu) {
+        refresh()
+        refreshSplashVersion()
+    }
 
     func refresh() {
         // While quitting, the dot stays orange ("killing the instance") no
@@ -1402,11 +1405,40 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return result.output.replacingOccurrences(of: "Splash ", with: "")
     }
 
+    /// Version of the server process actually serving `settings.serverURL`,
+    /// read from the path of its interpreter (Homebrew's
+    /// `Cellar/splash/<v>/` or SplashBar's `splash-versions/<v>/`). The
+    /// installed `splash --version` can differ: an upgrade does not restart
+    /// a running server. Nil when no server is running or the path carries
+    /// no version.
+    func runningSplashVersion() -> String? {
+        let port = settings.serverURL.port ?? (settings.serverURL.scheme == "https" ? 443 : 80)
+        let record = URL(fileURLWithPath: NSHomeDirectory())
+            .appendingPathComponent("Library/Application Support/Splash/runtime/serve-\(port).json")
+        guard let data = try? Data(contentsOf: record),
+              let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let pid = (json["pid"] as? NSNumber)?.intValue, pid > 0 else { return nil }
+        let result = runCommand("/bin/ps", ["-o", "command=", "-p", String(pid)])
+        guard result.status == 0,
+              let range = result.output.range(
+                of: #"/(?:splash|splash-versions)/\d+(?:\.\d+){1,3}/"#, options: .regularExpression)
+        else { return nil }
+        return result.output[range]
+            .split(separator: "/").last.map(String.init)
+    }
+
     func refreshSplashVersion() {
         DispatchQueue.global(qos: .utility).async {
-            let version = self.splashVersion()
+            let installed = self.splashVersion()
+            var title = installed
+            if let running = self.runningSplashVersion() {
+                let installedNumber = installed.replacingOccurrences(of: "Splash ", with: "")
+                title = running == installedNumber || versionComponents(installedNumber) == nil
+                    ? "Splash \(running)"
+                    : tr("status.versionstale", running, installedNumber)
+            }
             DispatchQueue.main.async {
-                self.versionLine.title = tr("status.version", version)
+                self.versionLine.title = tr("status.version", title)
             }
         }
     }

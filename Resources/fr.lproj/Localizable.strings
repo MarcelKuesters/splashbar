@@ -76,6 +76,7 @@
 "version.readonly.detail" = "En mode « Agent externe — lecture seule », SplashBar n'écrit jamais votre plist LaunchAgent — et un changement de version le réécrirait. Passez à « Standard » dans Réglages pour gérer les versions de Splash.";
 "status.version" = "Splash : %1$@";
 "status.versionchecking" = "Vérification de la version de Splash …";
+"status.versionstale" = "%1$@ en cours (%2$@ installée ; redémarrez pour mettre à jour)";
 "validate.badplist" = "La plist du LaunchAgent indiquée ne démarre pas un serveur Splash et n'a pas été modifiée.";
 "validate.labelfirst" = "Modifiez d'abord le chemin du LaunchAgent séparément avant de changer le modèle.";
 "validate.labeltaken" = "La nouvelle étiquette du LaunchAgent est déjà chargée. Veuillez choisir une autre étiquette.";

@@ -76,6 +76,7 @@
 "version.readonly.detail" = "在“外部代理 — 只读”模式下，SplashBar 绝不会写入你的 LaunchAgent plist——而版本切换会重写它。请在设置中切换到“标准”以管理 Splash 版本。";
 "status.version" = "Splash：%1$@";
 "status.versionchecking" = "正在检查Splash版本…";
+"status.versionstale" = "%1$@ 运行中（已安装 %2$@，重启以更新）";
 "validate.badplist" = "给定的 LaunchAgent Plist 不会启动 Splash 服务器，未被修改。";
 "validate.labelfirst" = "请在切换模型之前单独修改 LaunchAgent 路径。";
 "validate.labeltaken" = "新的 LaunchAgent 标签已加载。请选择其他标签。";
