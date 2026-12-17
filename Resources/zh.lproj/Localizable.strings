@@ -270,3 +270,7 @@
 "import.confirm" = "所选归档（%s）将替换 %s 的当前状态。正在进行的对话会被中断；当前状态会移入隔离区，不会被删除。是否继续？";
 "import.done" = "已从 %s 恢复：%s。Hermes 和 Splash 已重新运行。";
 "import.error" = "从归档恢复失败。详情请查看备份日志。";
+
+"quit.readonly.title" = "外部服务器正在运行";
+"quit.readonly.detail" = "在“外部代理 — 只读”模式下，退出会向你的外部服务器发送 SIGTERM。如果其 LaunchAgent 使用 KeepAlive，服务器会立即重启并重新加载模型——正在进行的请求将被中断。";
+"quit.readonly.confirm" = "仍要退出";

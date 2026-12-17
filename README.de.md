@@ -56,7 +56,10 @@ mehr dümmer erledigt als nötig. :-)
 - **Crash-Watchdog** startet den Server bei unerwartem Absturz selbst neu
   (Backoff gegen Crash-Schleifen); zwei LaunchAgent-Modi: SplashBar verwaltet
   den Agenten (Standard) oder **„Eigener Agent — nur lesen"**, wenn du ihn
-  selbst pflegst und sie nie in deine plist schreiben soll
+  selbst pflegst und sie nie in deine plist schreiben soll. Beenden stoppt
+  auch in diesem Modus den externen Server — ein `KeepAlive`-Agent startet
+  ihn sofort neu und lädt das Modell neu — deshalb fragt SplashBar vorher
+  nach
 - Öffnet die Chat-Oberfläche unter `http://127.0.0.1:8080` sowie das Server-Protokoll
 - Lädt Modelle aus Hugging Face mit Live-Fortschritt und SHA-256-Prüfung —
   jeder Download holt das komplette Paket (das GGUF, seinen Vision-Projector

@@ -3950,7 +3950,22 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// afterwards whether or not the process actually stopped in time — a
     /// failed kill (for example the process died in the meantime) must not
     /// keep the app alive.
+    /// In external-agent (read-only) mode that SIGTERM reaches someone else's
+    /// LaunchAgent: a KeepAlive agent respawns the server right away and
+    /// reloads the model, cutting off in-flight requests — so SplashBar asks
+    /// first (issue #31). Cancel is the default; in standard mode nothing
+    /// changes: quitting stops the own agent's server as before.
     @objc func quit() {
+        if settings.agentReadOnly, servicePID(target) != nil {
+            let alert = NSAlert()
+            alert.messageText = tr("quit.readonly.title")
+            alert.informativeText = tr("quit.readonly.detail")
+            alert.addButton(withTitle: tr("settings.cancel"))
+            alert.addButton(withTitle: tr("quit.readonly.confirm"))
+            // The window's close button cancels like the first button.
+            let response = runClosableAlert(alert, closeAs: .alertFirstButtonReturn)
+            guard response == .alertSecondButtonReturn else { return }
+        }
         isQuitting = true
         startItem.isEnabled = false
         stopItem.isEnabled = false

@@ -270,3 +270,7 @@ Ensuite, réactivez les instantanés automatiques — l’auto-test sera relanc�
 "import.confirm" = "L'archive sélectionnée (%s) remplacera l'état actuel de %s. Les conversations en cours seront interrompues; l'état actuel est mis en quarantaine et jamais supprimé. Continuer ?";
 "import.done" = "Restauré depuis %s : %s. Hermes et Splash tournent à nouveau.";
 "import.error" = "La restauration depuis l'archive a échoué. Détails dans le journal de sauvegarde.";
+
+"quit.readonly.title" = "Le serveur externe est en cours d'exécution";
+"quit.readonly.detail" = "En mode « Agent externe — lecture seule », Quit envoie un SIGTERM à votre serveur externe. Si son LaunchAgent utilise KeepAlive, il redémarre immédiatement et recharge le modèle — les requêtes en cours sont interrompues.";
+"quit.readonly.confirm" = "Quitter quand même";

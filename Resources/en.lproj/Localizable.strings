@@ -274,3 +274,7 @@ Then activate the automatic snapshots again — the self-test runs once more aut
 "import.confirm" = "The selected archive (%s) will replace the current state of %s. Running conversations are interrupted; the current state is moved to quarantine and never deleted. Continue?";
 "import.done" = "Restored from %s: %s. Hermes and Splash are running again.";
 "import.error" = "Restoring from the archive failed. Details in the backup log.";
+
+"quit.readonly.title" = "External server is running";
+"quit.readonly.detail" = "In \"External agent — read-only\" mode, Quit sends a SIGTERM to your external server. If its LaunchAgent uses KeepAlive, the server respawns right away and reloads the model — in-flight requests are cut off.";
+"quit.readonly.confirm" = "Quit anyway";
