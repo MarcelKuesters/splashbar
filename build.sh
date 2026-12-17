@@ -24,6 +24,14 @@ cp "$SRC/Resources/AppIcon.icns" "$APP/Contents/Resources/"
 # Resources/splash-versions/<version> as the app's standard version — it runs
 # straight from the bundle. Absent -> the app downloads as before.
 if [ -d "$SRC/Resources/splash-versions" ]; then
+  # The bundle should ship exactly one Splash version — the newest one. More
+  # than one in the local staging directory is stale test residue that bloats
+  # every local install by hundreds of MB (the release pipeline stages exactly
+  # one: CI fetches SPLASH_BUNDLE_VERSION into a git-clean checkout).
+  staged_versions=$(find "$SRC/Resources/splash-versions" -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' ')
+  if [ "$staged_versions" -gt 1 ]; then
+    echo "WARNING: Resources/splash-versions holds $staged_versions versions — only the newest belongs in the bundle; stale ones bloat every install." >&2
+  fi
   rm -rf "$APP/Contents/Resources/splash-versions"
   ditto "$SRC/Resources/splash-versions" "$APP/Contents/Resources/splash-versions"
   # The release archives ship no `splash` wrapper (the app generates one per
