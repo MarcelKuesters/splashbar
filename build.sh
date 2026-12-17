@@ -99,21 +99,28 @@ fi
 # (The app self-heals the same key on every refresh; this covers the gap
 # between the build and the app's next start, and files written by older
 # builds.) Only the key is patched — the file holds the serve configuration,
-# so it is never removed here.
-agentPlist="$(defaults read local.splashbar agentPlistPath 2>/dev/null || true)"
-if [ -z "$agentPlist" ]; then
-  agentLabel="$(defaults read local.splashbar launchdLabel 2>/dev/null || true)"
-  [ -z "$agentLabel" ] && agentLabel="local.llm.splash"
-  agentPlist="$HOME/Library/LaunchAgents/$agentLabel.plist"
-fi
-agentPlist="${agentPlist/#\~/$HOME}"
-if [ -f "$agentPlist" ]; then
-  if [ "$launchAtLogin" = "0" ]; then runAtLoad=false; else runAtLoad=true; fi
-  if /usr/libexec/PlistBuddy -c "Print :RunAtLoad" "$agentPlist" >/dev/null 2>&1; then
-    /usr/libexec/PlistBuddy -c "Set :RunAtLoad $runAtLoad" "$agentPlist"
-  else
-    /usr/libexec/PlistBuddy -c "Add :RunAtLoad bool $runAtLoad" "$agentPlist"
+# so it is never removed here. In external-agent (read-only) mode the splash
+# executable belongs to someone else's LaunchAgent — like the app's own
+# agentReadOnly guard (main.swift), the script leaves that plist untouched.
+agentReadOnly="$(defaults read local.splashbar agentReadOnly 2>/dev/null || true)"
+if [ "$agentReadOnly" = "1" ]; then
+  echo "External-agent (read-only) mode: not touching the splash agent's RunAtLoad."
+else
+  agentPlist="$(defaults read local.splashbar agentPlistPath 2>/dev/null || true)"
+  if [ -z "$agentPlist" ]; then
+    agentLabel="$(defaults read local.splashbar launchdLabel 2>/dev/null || true)"
+    [ -z "$agentLabel" ] && agentLabel="local.llm.splash"
+    agentPlist="$HOME/Library/LaunchAgents/$agentLabel.plist"
   fi
-  echo "Splash agent $agentPlist: RunAtLoad=$runAtLoad"
+  agentPlist="${agentPlist/#\~/$HOME}"
+  if [ -f "$agentPlist" ]; then
+    if [ "$launchAtLogin" = "0" ]; then runAtLoad=false; else runAtLoad=true; fi
+    if /usr/libexec/PlistBuddy -c "Print :RunAtLoad" "$agentPlist" >/dev/null 2>&1; then
+      /usr/libexec/PlistBuddy -c "Set :RunAtLoad $runAtLoad" "$agentPlist"
+    else
+      /usr/libexec/PlistBuddy -c "Add :RunAtLoad bool $runAtLoad" "$agentPlist"
+    fi
+    echo "Splash agent $agentPlist: RunAtLoad=$runAtLoad"
+  fi
 fi
 echo BUILD_OK
