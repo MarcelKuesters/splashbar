@@ -62,60 +62,84 @@ jobs:
           hdiutil create -volname SplashBar -srcfolder "$GITHUB_WORKSPACE/SplashBar.app" \
             -format UDZO -o SplashBar.dmg
           shasum -a 256 SplashBar.dmg > SplashBar.dmg.sha256
+      - name: Package Lite DMG (no bundled runtime)
+        run: |
+          # Second artifact from the same build — no untrusted event inputs
+          # are interpolated here, only fixed paths and the workspace env.
+          # Strip the bundled runtime, re-sign (the seal broke when the files
+          # went), package. The light variant is for Homebrew/external-agent
+          # users — the app downloads versions on demand through the version
+          # menu.
+          rm -rf "$GITHUB_WORKSPACE/SplashBar.app/Contents/Resources/splash-versions"
+          codesign --force -s - "$GITHUB_WORKSPACE/SplashBar.app"
+          hdiutil create -volname SplashBar-Lite -srcfolder "$GITHUB_WORKSPACE/SplashBar.app" \
+            -format UDZO -o SplashBar-Lite.dmg
+          shasum -a 256 SplashBar-Lite.dmg > SplashBar-Lite.dmg.sha256
       - name: Create release
         uses: softprops/action-gh-release@v2
         with:
           files: |
             SplashBar.dmg
             SplashBar.dmg.sha256
+            SplashBar-Lite.dmg
+            SplashBar-Lite.dmg.sha256
           body: |
-            **Neu in 1.4.3 — Splash 1.8.2 gebündelt**
+            **Neu in 1.4.4 — Splash automatisch aktuell halten, Lite-DMG, laufende Version sichtbar**
 
-            - **Splash 1.8.2 als gebündelte Standard-Runtime** (statt 1.8.1):
-              - Long-Context-Decode mit ca. 90 % geringerem Host-Overhead:
-                acht parallele 204.800-Token-Chats auf einem M5 Max —
-                mediane Vorbereitungszeit pro Decode-Batch von 0,749 auf
-                0,073 ms gesunken.
-              - Prefill unter Speicheredruck: lange Prompts halten mehr
-                Fortschritt, wenn sie von höher priorisierten Anfragen
-                unterbrochen werden — im Low-Memory-Szenario 45 % weniger
-                neu verarbeitete Tokens als 1.8.1.
-              - Qwen4 jetzt mit oQh-v2-Support (z. B. Qwen4-35B-A3B oQ3h
-                mit DFlash2 und optionalem Expert-Streaming von der SSD;
-                LoRA auf oQh-Weights nicht verfügbar).
-              - Fix einer 1.8.1-Regression: Decode-Warmup-Fehler bei Qwen4
-                und anderen MoE-Modellen.
-              - Fixes: NaNs bei manchen LoRA-Adaptern, Output-Abweichung
-                beim Wiederherstellen gecachten State, Hänger bei
-                Engine-Recovery; Image-Capacity skaliert vorhersagbarer
-                mit `--max-memory`.
-            - **Modellkatalog unverändert:** die suggested-models.tsv ist
-              zwischen 1.8.1 und 1.8.2 identisch — keine Anpassungen nötig.
+            - **Splash automatisch aktuell halten:** ein täglicher Check vergleicht
+              deine Version mit dem neuesten veröffentlichten Splash-Release.
+              Neuere Versionen laden im Hintergrund herunter (SHA-256-geprüft)
+              und erscheinen als Menü-Eintrag. **Der Wechsel fragt immer erst
+              nach** — der Dialog warnt vor dem Server-Neustart und gibt Zeit,
+              laufende Anfragen zu beenden. Opt-in-Checkbox: die ersetzte
+              Version danach löschen (nie automatisch, nie das Bundle). Über die
+              Einstellungen abschaltbar; im Modus „Eigener Agent — nur lesen"
+              und für die globale Version entfällt der Check — dort gehört die
+              Infrastruktur dir.
+            - **Zwei DMG-Varianten:** `SplashBar.dmg` bündelt Splash 1.8.2
+              (Standard — offline sofort launchfähig). Neu: `SplashBar-Lite.dmg`
+              bringt nur die App (~1 MB, ohne gebündelte Runtime) für
+              Homebrew-/External-Agent-Nutzer; die Lite-App lädt Versionen bei
+              Bedarf über das Versions-Menü.
+            - **Versionszeile zeigt die tatsächlich laufende Version** (#33):
+              sie aktualisiert sich bei jedem Menü-Öffnen und meldet nach
+              z. B. `brew upgrade` den veralteten Zustand („1.8.1 läuft
+              (1.8.2 installiert; zum Aktualisieren neu starten)").
+            - **Read-only-Modus weiter gehärtet** (#34): `build.sh` fasst die
+              plist eines fremden Agents nicht mehr an, und Beenden fragt
+              vorher nach, bevor der externe Server gestoppt wird.
+            - **Build-Hygiene:** sämtliche Compiler-Warnungen aufgelöst.
 
             ---
 
-            **What's new in 1.4.3 — Splash 1.8.2 bundled**
+            **What's new in 1.4.4 — automatic Splash updates, Lite DMG, running version visible**
 
-            - **Splash 1.8.2 as the bundled standard runtime** (instead of
-              1.8.1):
-              - ~90% lower host overhead for long-context decode: eight
-                parallel 204,800-token chats on an M5 Max — median
-                decode-batch preparation time fell from 0.749 to 0.073 ms.
-              - Prefill under memory pressure: long prompts retain more
-                progress when interrupted by higher-priority requests — in
-                low-memory scenarios 45% fewer reprocessed tokens than 1.8.1.
-              - Qwen4 now supports oQh v2 (e.g. Qwen4-35B-A3B oQ3h with
-                DFlash2 and optional expert streaming from SSD; LoRA
-                unavailable on oQh weights).
-              - Fix for a 1.8.1 regression: decode warm-up failure on Qwen4
-                and other MoE models.
-              - Fixes: NaNs with some LoRA adapters, output mismatch when
-                restoring cached state, hangs during engine recovery; image
-                capacity now scales more predictably with `--max-memory`.
-            - **Model catalog unchanged:** the suggested-models.tsv is
-              identical between 1.8.1 and 1.8.2 — no adjustments needed.
+            - **Keep Splash up to date automatically:** a daily check compares
+              your version with the latest published Splash release. Newer
+              versions download in the background (SHA-256 verified) and appear
+              as a menu entry. **The switch always asks first** — the dialog
+              warns about the server restart and gives you time to finish
+              running requests. Opt-in checkbox: delete the replaced version
+              afterwards (never automatic, never the bundle). Toggleable in
+              Settings; the check is skipped in External agent read-only mode
+              and for the global version — there you own the infrastructure.
+            - **Two DMG variants:** `SplashBar.dmg` bundles Splash 1.8.2
+              (standard — launchable offline right away). New:
+              `SplashBar-Lite.dmg` ships the app alone (~1 MB, no bundled
+              runtime) for Homebrew/external-agent users; the Lite app
+              downloads versions on demand through its version menu.
+            - **Version line shows the version actually running** (#33):
+              refreshed whenever the menu opens, and it reports the stale
+              state after e.g. `brew upgrade` ("1.8.1 running (1.8.2
+              installed; restart to update)").
+            - **Read-only mode hardened further** (#34): `build.sh` no longer
+              touches a foreign agent's plist, and Quit asks before stopping
+              the external server.
+            - **Build hygiene:** all compiler warnings resolved.
 
-            **Install:** open the DMG and drag **SplashBar** into **Applications**.
+            **Install:** open the DMG and drag **SplashBar** into
+            **Applications**. Unsure which variant? Take the standard
+            `SplashBar.dmg` — it works offline out of the box.
 
             **First launch:** this build is ad-hoc signed only (no Apple
             Developer account), so macOS Gatekeeper shows a warning the first
