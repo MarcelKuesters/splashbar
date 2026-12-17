@@ -198,7 +198,9 @@ class HuggingFaceDownloader: NSObject, URLSessionDownloadDelegate {
                     didWriteData bytesWritten: Int64,
                     totalBytesWritten: Int64,
                     totalBytesExpectedToWrite: Int64) {
-        guard let key = downloadTask.taskDescription as? String else { return }
+        // taskDescription is already String? — no cast needed (it was a
+        // no-op conditional downcast the compiler warned about).
+        guard let key = downloadTask.taskDescription else { return }
         lock.lock()
         var task = activeTasks[key]
         task?.downloaded = totalBytesWritten

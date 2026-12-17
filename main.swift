@@ -1,4 +1,5 @@
 import Cocoa
+import UniformTypeIdentifiers
 
 struct SplashBarSettings {
     /// Read from Info.plist at runtime (build.sh sets CFBundleShortVersionString);
@@ -2158,6 +2159,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// modal session ends. Two-button alerts map it to their second (cancel)
     /// button, which is the least committal one; three-button alerts must be
     /// told explicitly, since their second button is an actual action.
+    @discardableResult
     func runClosableAlert(
         _ alert: NSAlert,
         closeAs closeResponse: NSApplication.ModalResponse = .alertSecondButtonReturn
@@ -2933,7 +2935,11 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         dialog.canChooseDirectories = false
         dialog.allowsMultipleSelection = false
         dialog.directoryURL = modelBackupsDirectory()
-        dialog.allowedFileTypes = ["tar"]
+        // Modern replacement for the deprecated allowedFileTypes: a dynamic
+        // type built from the "tar" extension keeps the same filtering.
+        if let tar = UTType(filenameExtension: "tar") {
+            dialog.allowedContentTypes = [tar]
+        }
         guard dialog.runModal() == .OK, let archive = dialog.url else { return }
 
         // What the archive actually contains — shown in the confirmation so
@@ -3752,8 +3758,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     
     /// The "..." menu of an installed model: Delete… (like the original app).
     @objc func showModelActionsMenu(_ sender: NSButton) {
+        // Existence check only — the menu below works off the modelID; the
+        // catalog entry itself is resolved in deleteModelAction.
         guard let modelID = sender.identifier?.rawValue,
-              let entry = modelCatalog.allEntries.first(where: { $0.id == modelID }) else { return }
+              modelCatalog.allEntries.contains(where: { $0.id == modelID }) else { return }
         
         let menu = NSMenu()
         menu.autoenablesItems = false

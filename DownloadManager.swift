@@ -105,7 +105,10 @@ class DownloadManager {
         // queue so the downloadStates dictionary is only touched there.
         HuggingFaceAPI.listRepoFiles(modelID: entry.id) { [weak self] result in
             guard let self = self else { return }
-            DispatchQueue.main.async {
+            // Explicit [self]: the block is transient (not stored), so the
+            // strong capture is safe and silences the implicit/weak mismatch
+            // diagnostic for the nested closures below.
+            DispatchQueue.main.async { [self] in
             switch result {
             case .success(let repoInfo):
                 // Destination: the Hugging Face Hub cache in its standard
