@@ -76,6 +76,7 @@
 "version.readonly.detail" = "「外部エージェント — 読み取り専用」モードでは、SplashBar は LaunchAgent の plist に書き込みません — バージョン変更はそれを書き換えてしまいます。Splash のバージョンを管理するには、設定で「標準」に切り替えてください。";
 "status.version" = "Splash：%1$@";
 "status.versionchecking" = "Splashバージョン確認中…";
+"status.versionstale" = "%1$@ 実行中（%2$@ インストール済み・再起動で更新）";
 "validate.badplist" = "指定されたLaunchAgent PlistはSplashサーバーを起動しないため変更されませんでした。";
 "validate.labelfirst" = "モデルを切り替える前に、LaunchAgentパスを別途変更してください。";
 "validate.labeltaken" = "新しいLaunchAgentラベルはすでに読み込まれています。別のラベルを選択してください。";

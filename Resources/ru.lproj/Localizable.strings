@@ -76,6 +76,7 @@
 "version.readonly.detail" = "В режиме «Внешний агент — только чтение» SplashBar никогда не записывает ваш plist LaunchAgent, а смена версии переписала бы его. Переключитесь на «Стандарт» в настройках, чтобы управлять версиями Splash.";
 "status.version" = "Splash: %1$@";
 "status.versionchecking" = "Проверка версии Splash …";
+"status.versionstale" = "%1$@ запущена (установлена %2$@; перезапустите для обновления)";
 "validate.badplist" = "Указанный plist LaunchAgent не запускает сервер Splash и не был изменён.";
 "validate.labelfirst" = "Сначала отдельно измените путь LaunchAgent, прежде чем менять модель.";
 "validate.labeltaken" = "Новая метка LaunchAgent уже загружена. Выберите другую метку.";

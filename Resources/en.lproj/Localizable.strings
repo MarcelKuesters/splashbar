@@ -76,6 +76,7 @@
 "version.readonly.detail" = "In \"External agent — read-only\" mode SplashBar never writes your LaunchAgent plist — and a version switch would rewrite it. Switch to \"Standard\" in Settings to manage Splash versions.";
 "status.version" = "Splash: %1$@";
 "status.versionchecking" = "Checking Splash version …";
+"status.versionstale" = "%1$@ running (%2$@ installed; restart to update)";
 "validate.badplist" = "The given LaunchAgent plist does not start a Splash server and was not changed.";
 "validate.labelfirst" = "Please change the LaunchAgent path separately before switching the model.";
 "validate.labeltaken" = "The new LaunchAgent label is already loaded. Please choose a different label.";
