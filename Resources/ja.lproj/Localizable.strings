@@ -275,3 +275,14 @@
 "quit.readonly.title" = "外部サーバーが実行中です";
 "quit.readonly.detail" = "「外部エージェント — 読み取り専用」モードでは、終了すると外部サーバーに SIGTERM が送信されます。その LaunchAgent が KeepAlive を使っている場合、サーバーは即座に再起動してモデルを再読み込みするため、実行中リクエストは中断されます。";
 "quit.readonly.confirm" = "それでも終了";
+
+"settings.field.autoupdate" = "Splash を自動的に更新する";
+"version.ready" = "Splash %1$@ 使用可能 — 切り替え …";
+"version.autodownloading" = "Splash %1$@ をダウンロード中 …";
+"update.alert.title" = "Splash %1$@ が使用可能です";
+"update.alert.detail" = "切り替えると新しいバージョンでサーバーが再起動し、実行中の LLM リクエストは中断されます。まず実行中リクエストを完了してから、きれいに切り替えてください。";
+"update.alert.later" = "後で";
+"update.alert.switch" = "切り替えて再起動";
+"update.alert.cleanup" = "切り替え後にバージョン %1$@ を削除する";
+"update.notify.title" = "Splash %1$@ をダウンロードしました";
+"update.notify.body" = "切り替え準備完了 — SplashBar メニューを確認してください。";

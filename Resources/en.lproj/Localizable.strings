@@ -279,3 +279,14 @@ Then activate the automatic snapshots again — the self-test runs once more aut
 "quit.readonly.title" = "External server is running";
 "quit.readonly.detail" = "In \"External agent — read-only\" mode, Quit sends a SIGTERM to your external server. If its LaunchAgent uses KeepAlive, the server respawns right away and reloads the model — in-flight requests are cut off.";
 "quit.readonly.confirm" = "Quit anyway";
+
+"settings.field.autoupdate" = "Update Splash automatically";
+"version.ready" = "Splash %1$@ ready — switch …";
+"version.autodownloading" = "Downloading Splash %1$@ …";
+"update.alert.title" = "Splash %1$@ is ready";
+"update.alert.detail" = "Switching restarts the server on the new version — running LLM requests are interrupted. Please finish your current requests first, then switch cleanly.";
+"update.alert.later" = "Later";
+"update.alert.switch" = "Switch & restart";
+"update.alert.cleanup" = "Delete version %1$@ after the switch";
+"update.notify.title" = "Splash %1$@ downloaded";
+"update.notify.body" = "Ready to switch — see the SplashBar menu.";

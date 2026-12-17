@@ -279,3 +279,14 @@ Danach die Autosnapshots erneut aktivieren — der Selbsttest läuft dann automa
 "quit.readonly.title" = "Externer Server läuft";
 "quit.readonly.detail" = "Im Modus „Eigener Agent — nur lesen“ sendet Beenden ein SIGTERM an deinen externen Server. Nutzt dessen LaunchAgent KeepAlive, startet er sofort neu und lädt das Modell neu — laufende Anfragen werden dabei unterbrochen.";
 "quit.readonly.confirm" = "Trotzdem beenden";
+
+"settings.field.autoupdate" = "Splash automatisch aktualisieren";
+"version.ready" = "Splash %1$@ bereit — wechseln …";
+"version.autodownloading" = "Lade Splash %1$@ herunter …";
+"update.alert.title" = "Splash %1$@ ist bereit";
+"update.alert.detail" = "Beim Wechsel startet der Server mit der neuen Version neu — laufende LLM-Anfragen werden dabei unterbrochen. Bitte beende zuerst deine laufenden Anfragen, dann sauber wechseln.";
+"update.alert.later" = "Später";
+"update.alert.switch" = "Wechseln & neu starten";
+"update.alert.cleanup" = "Version %1$@ nach dem Wechsel löschen";
+"update.notify.title" = "Splash %1$@ heruntergeladen";
+"update.notify.body" = "Bereit zum Wechseln — Eintrag im SplashBar-Menü.";

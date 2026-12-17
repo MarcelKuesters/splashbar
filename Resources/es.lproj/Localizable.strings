@@ -275,3 +275,14 @@ Después, activa de nuevo las instantáneas automáticas — la auto-prueba se e
 "quit.readonly.title" = "El servidor externo está en ejecución";
 "quit.readonly.detail" = "En el modo «Agente externo — solo lectura», Salir envía un SIGTERM a tu servidor externo. Si su LaunchAgent usa KeepAlive, se reinicia de inmediato y recarga el modelo; las solicitudes en curso se interrumpen.";
 "quit.readonly.confirm" = "Salir de todas formas";
+
+"settings.field.autoupdate" = "Actualizar Splash automáticamente";
+"version.ready" = "Splash %1$@ listo — cambiar …";
+"version.autodownloading" = "Descargando Splash %1$@ …";
+"update.alert.title" = "Splash %1$@ está listo";
+"update.alert.detail" = "Cambiar reinicia el servidor con la nueva versión: las solicitudes LLM en curso se interrumpen. Termina primero tus solicitudes actuales y luego cambia limpiamente.";
+"update.alert.later" = "Más tarde";
+"update.alert.switch" = "Cambiar & reiniciar";
+"update.alert.cleanup" = "Eliminar la versión %1$@ después del cambio";
+"update.notify.title" = "Splash %1$@ descargado";
+"update.notify.body" = "Listo para cambiar — mira el menú de SplashBar.";

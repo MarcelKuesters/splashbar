@@ -275,3 +275,14 @@
 "quit.readonly.title" = "Внешний сервер запущен";
 "quit.readonly.detail" = "В режиме «Внешний агент — только чтение» выход отправляет SIGTERM вашему внешнему серверу. Если его LaunchAgent использует KeepAlive, сервер сразу перезапустится и заново загрузит модель — текущие запросы будут прерваны.";
 "quit.readonly.confirm" = "Всё равно выйти";
+
+"settings.field.autoupdate" = "Обновлять Splash автоматически";
+"version.ready" = "Splash %1$@ готов — переключить …";
+"version.autodownloading" = "Загрузка Splash %1$@ …";
+"update.alert.title" = "Splash %1$@ готов";
+"update.alert.detail" = "Переключение перезапустит сервер на новой версии — текущие LLM-запросы будут прерваны. Сначала завершите текущие запросы, затем переключайтесь.";
+"update.alert.later" = "Позже";
+"update.alert.switch" = "Переключить и перезапустить";
+"update.alert.cleanup" = "Удалить версию %1$@ после переключения";
+"update.notify.title" = "Splash %1$@ загружен";
+"update.notify.body" = "Готово к переключению — см. меню SplashBar.";
