@@ -52,7 +52,9 @@ that, with Qwen4-35B-A3B, is no longer too dumb to handle my daily tasks. :-)
 - **Crash watchdog** restarts the server automatically after an unexpected
   crash (backoff against crash loops); two LaunchAgent modes: SplashBar
   manages the agent (default) or **"External agent — read-only"** when you
-  maintain it yourself and want SplashBar to never write your plist
+  maintain it yourself and want SplashBar to never write your plist.
+  Quitting still stops the external server — a `KeepAlive` agent respawns it
+  right away and reloads the model — so SplashBar asks for confirmation first
 - Opens the chat UI at `http://127.0.0.1:8080` and the server log
 - Downloads models from Hugging Face with live progress and SHA-256
   verification — each download fetches the complete package (the GGUF, its

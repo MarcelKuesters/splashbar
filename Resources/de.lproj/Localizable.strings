@@ -274,3 +274,7 @@ Danach die Autosnapshots erneut aktivieren — der Selbsttest läuft dann automa
 "import.confirm" = "Das gewählte Archiv (%s) ersetzt den aktuellen Zustand von %s. Laufende Konversationen werden unterbrochen; der aktuelle Zustand landet in der Quarantäne und wird nicht gelöscht. Fortfahren?";
 "import.done" = "Wiederhergestellt aus %s: %s. Hermes und Splash laufen wieder.";
 "import.error" = "Wiederherstellung aus dem Archiv fehlgeschlagen. Details im Backup-Log.";
+
+"quit.readonly.title" = "Externer Server läuft";
+"quit.readonly.detail" = "Im Modus „Eigener Agent — nur lesen“ sendet Beenden ein SIGTERM an deinen externen Server. Nutzt dessen LaunchAgent KeepAlive, startet er sofort neu und lädt das Modell neu — laufende Anfragen werden dabei unterbrochen.";
+"quit.readonly.confirm" = "Trotzdem beenden";

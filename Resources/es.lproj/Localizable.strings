@@ -270,3 +270,7 @@ Después, activa de nuevo las instantáneas automáticas — la auto-prueba se e
 "import.confirm" = "El archivo seleccionado (%s) reemplazará el estado actual de %s. Las conversaciones en curso se interrumpirán; el estado actual se mueve a cuarentena y nunca se elimina. ¿Continuar?";
 "import.done" = "Restaurado desde %s: %s. Hermes y Splash vuelven a funcionar.";
 "import.error" = "La restauración desde el archivo falló. Detalles en el registro de copias.";
+
+"quit.readonly.title" = "El servidor externo está en ejecución";
+"quit.readonly.detail" = "En el modo «Agente externo — solo lectura», Salir envía un SIGTERM a tu servidor externo. Si su LaunchAgent usa KeepAlive, se reinicia de inmediato y recarga el modelo; las solicitudes en curso se interrumpen.";
+"quit.readonly.confirm" = "Salir de todas formas";
