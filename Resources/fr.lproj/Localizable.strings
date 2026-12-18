@@ -275,3 +275,14 @@ Ensuite, réactivez les instantanés automatiques — l’auto-test sera relanc�
 "quit.readonly.title" = "Le serveur externe est en cours d'exécution";
 "quit.readonly.detail" = "En mode « Agent externe — lecture seule », Quit envoie un SIGTERM à votre serveur externe. Si son LaunchAgent utilise KeepAlive, il redémarre immédiatement et recharge le modèle — les requêtes en cours sont interrompues.";
 "quit.readonly.confirm" = "Quitter quand même";
+
+"settings.field.autoupdate" = "Mettre à jour Splash automatiquement";
+"version.ready" = "Splash %1$@ est prêt — changer …";
+"version.autodownloading" = "Téléchargement de Splash %1$@ …";
+"update.alert.title" = "Splash %1$@ est prêt";
+"update.alert.detail" = "Le changement redémarre le serveur sur la nouvelle version — les requêtes LLM en cours sont interrompues. Veuillez d\'abord terminer vos requêtes en cours, puis changer proprement.";
+"update.alert.later" = "Plus tard";
+"update.alert.switch" = "Changer & redémarrer";
+"update.alert.cleanup" = "Supprimer la version %1$@ après le changement";
+"update.notify.title" = "Splash %1$@ téléchargé";
+"update.notify.body" = "Prêt à changer — voir le menu SplashBar.";

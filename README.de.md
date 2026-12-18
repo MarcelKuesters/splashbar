@@ -72,14 +72,23 @@ mehr dümmer erledigt als nötig. :-)
 - Wählt die Modell-ID für `splash serve --model`
 - Wählt die Kontextgröße für `splash serve --max-context` (Auto = das native Fenster des Modells)
 - Übergibt optional API-Schlüssel und erlaubten Host an den Server
-- Zeigt die verwendete Splash-Version und kann zwischen dem global
-  installierten Splash und veröffentlichten stabilen GitHub-Releases
-  wechseln; Release-Versionen werden nach `~/.splashbar/splash-versions`
-  heruntergeladen und nur von SplashBar verwendet, ohne deinen PATH anzufassen.
-  Mit der App gebündelte Versionen laufen direkt aus dem App-Bundle — die
-  Standard-Version ist immer verfügbar, ohne Download und ohne Netzwerk;
-  zusätzliche Versionen (neuere Releases oder ältere zum Testen) lädst du bei
-  Bedarf nach, sie liegen dann in `~/.splashbar/splash-versions`
+- Zeigt die **tatsächlich laufende** Splash-Version (die Zeile aktualisiert
+  sich bei jedem Menü-Öffnen und meldet einen veralteten Server nach z. B.
+  `brew upgrade`) und kann zwischen dem global installierten Splash und
+  veröffentlichten stabilen GitHub-Releases wechseln; Release-Versionen
+  werden nach `~/.splashbar/splash-versions` heruntergeladen und nur von
+  SplashBar verwendet, ohne deinen PATH anzufassen. Mit der App gebündelte
+  Versionen laufen direkt aus dem App-Bundle — die Standard-Version ist immer
+  verfügbar, ohne Download und ohne Netzwerk; zusätzliche Versionen (neuere
+  Releases oder ältere zum Testen) lädst du bei Bedarf nach, sie liegen dann
+  in `~/.splashbar/splash-versions`
+- **Hält Splash automatisch aktuell:** ein täglicher Check vergleicht deine
+  Version mit dem neuesten veröffentlichten Splash-Release; neuere laden im
+  Hintergrund herunter (SHA-256-geprüft) und warten als Ein-Klick-Eintrag im
+  Menü — der Wechsel selbst fragt immer erst nach, damit du laufende Anfragen
+  beenden kannst, bevor der Server neu startet. Das Aufräumen der ersetzten
+  Version ist eine Opt-in-Checkbox, nie automatisch. Über die Einstellungen
+  abschaltbar
 - Zeigt das aktuell geladene Modell (live, aus dem `/v1/models` des Servers)
 - Zeigt die SplashBar-Version oben im Menü
 - Sichert den Modell-Cache nach `~/SplashBar-Backups` und stellt ihn aus
@@ -114,6 +123,11 @@ Speicherbezug, dem Versionswechsel und der Modell-Sicherung bevorzugst.
   launchd-Dienst `local.llm.splash` laufendes Splash, oder wähle stabile
   GitHub-Releases im Versionsmenü — SplashBar verwaltet diese Kopien in
   `~/.splashbar/splash-versions`, ohne deinen PATH anzufassen
+- Jedes Release erscheint in **zwei DMG-Varianten**: `SplashBar.dmg` bündelt
+  Splash 1.8.2 (empfohlen — offline sofort launchfähig) und `SplashBar-Lite.dmg`
+  bringt nur die App (~1 MB, ohne gebündelte Runtime) für alle, die Splash über
+  Homebrew oder einen eigenen Agenten betreiben; die Lite-App lädt Versionen
+  bei Bedarf über das Versions-Menü
 - Das `footprint`-Werkzeug aus Apples `dev-tools`-Paket (für die
   Speicheranzeige; ohne es funktioniert die App, zeigt nur keine Zahl)
 
@@ -137,6 +151,7 @@ angewendet wird und wie „Speichern" auf den LaunchAgent durchwirkt.
 | Einstellung | Standard |
 |-------------|----------|
 | Bei der Anmeldung starten | Entspricht dem Zustand auf der Platte — steuert auch den Auto-Start des Splash-Executables bei der Anmeldung |
+| Splash automatisch aktualisieren | An — täglicher Check, Hintergrund-Download, Wechsel nur nach Rückfrage |
 | Server-URL (Chat und API-Health-Check) | `http://127.0.0.1:8080` |
 | Splash-LaunchAgent-Label | `local.llm.splash` |
 | Splash-LaunchAgent-Plist | `~/Library/LaunchAgents/local.llm.splash.plist` |

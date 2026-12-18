@@ -275,3 +275,14 @@
 "quit.readonly.title" = "外部服务器正在运行";
 "quit.readonly.detail" = "在“外部代理 — 只读”模式下，退出会向你的外部服务器发送 SIGTERM。如果其 LaunchAgent 使用 KeepAlive，服务器会立即重启并重新加载模型——正在进行的请求将被中断。";
 "quit.readonly.confirm" = "仍要退出";
+
+"settings.field.autoupdate" = "自动更新 Splash";
+"version.ready" = "Splash %1$@ 已就绪 — 切换 …";
+"version.autodownloading" = "正在下载 Splash %1$@ …";
+"update.alert.title" = "Splash %1$@ 已就绪";
+"update.alert.detail" = "切换会用新版本重启服务器——正在进行的 LLM 请求会被中断。请先完成当前请求，再干净地切换。";
+"update.alert.later" = "稍后";
+"update.alert.switch" = "切换并重启";
+"update.alert.cleanup" = "切换后删除版本 %1$@";
+"update.notify.title" = "Splash %1$@ 已下载";
+"update.notify.body" = "已就绪可切换 — 见 SplashBar 菜单。";

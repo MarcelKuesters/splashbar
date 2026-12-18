@@ -67,13 +67,21 @@ that, with Qwen4-35B-A3B, is no longer too dumb to handle my daily tasks. :-)
 - Selects the model ID passed to `splash serve --model`
 - Chooses the context size passed to `splash serve --max-context` (auto = the model's native window)
 - Optionally passes an API key and an allowed host to the server
-- Shows the Splash version in use and can switch between the globally installed
-  Splash and published stable GitHub releases; release versions are downloaded
-  to `~/.splashbar/splash-versions` and used by SplashBar only, without touching
-  your PATH. Versions bundled with the app run straight from the bundle — the
-  standard version is always available, no download, no network; additional
-  versions (newer releases or older ones for testing) the user can download on
-  demand into `~/.splashbar/splash-versions`
+- Shows the Splash version **actually running** (the line refreshes whenever
+  the menu opens and flags a stale server after e.g. `brew upgrade`), and can
+  switch between the globally installed Splash and published stable GitHub
+  releases; release versions are downloaded to `~/.splashbar/splash-versions`
+  and used by SplashBar only, without touching your PATH. Versions bundled
+  with the app run straight from the bundle — the standard version is always
+  available, no download, no network; additional versions (newer releases or
+  older ones for testing) the user can download on demand into
+  `~/.splashbar/splash-versions`
+- **Keeps Splash up to date on its own**: a daily check compares your version
+  with the latest published Splash release; newer ones download in the
+  background (SHA-256 verified) and wait in the menu as a one-click entry —
+  the switch itself always asks first, so you can finish running requests
+  before the server restarts. Cleaning up the replaced version is an opt-in
+  checkbox, never automatic. Toggleable in Settings
 - Shows the model that is currently loaded (live, from the server's `/v1/models`)
 - Shows the SplashBar version at the top of the menu
 - Keeps a working state of Hermes, Splash and the models on disk — automatic
@@ -108,6 +116,11 @@ backup/restore.
   `local.llm.splash`, or pick stable GitHub releases in the version menu —
   SplashBar manages those copies in `~/.splashbar/splash-versions` without
   touching your PATH
+- Each release ships **two DMG variants**: `SplashBar.dmg` bundles Splash 1.8.2
+  (recommended — works offline right away) and `SplashBar-Lite.dmg` ships the
+  app alone (~1 MB, no bundled runtime) for people who run Splash via
+  Homebrew or their own agent; the Lite app downloads versions on demand
+  through its version menu
 - `footprint` tool from Apple's `dev-tools` package (for the memory readout;
   without it the app still works, just shows no number)
 
@@ -134,6 +147,7 @@ covers where each one applies and how "Save" propagates to the LaunchAgent.
 | Setting | Default |
 |---------|---------|
 | Launch at login | Matches what is on disk — also gates the splash executable's auto-start at login |
+| Update Splash automatically | On — daily check, background download, switch only after confirmation |
 | Server URL (chat and API health check) | `http://127.0.0.1:8080` |
 | Splash LaunchAgent label | `local.llm.splash` |
 | Splash LaunchAgent plist | `~/Library/LaunchAgents/local.llm.splash.plist` |
