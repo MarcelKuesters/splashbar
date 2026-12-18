@@ -270,6 +270,10 @@ func versionIsNewer(_ candidate: String, than current: String) -> Bool {
 let kLastSplashUpdateCheck = "lastSplashUpdateCheck"
 let kPendingUpdateVersion = "pendingUpdateVersion"
 let kUpdateCheckInterval: TimeInterval = 24 * 3600
+/// How often the timer asks; the stored timestamp, written only after a
+/// successful fetch, keeps real checks to one per kUpdateCheckInterval. A
+/// failed check (offline, GitHub down) is retried at the next tick.
+let kUpdateTimerInterval: TimeInterval = 3600
 
 func compatibilityLabel(for modelID: String, splashVersion: String) -> String {
     guard versionComponents(splashVersion) != nil else { return tr("model.compat.unknown") }
@@ -1112,6 +1116,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var autoUpdateTimer: Timer?
     var isAutoDownloading = false
     var autoDownloadingVersion = ""
+    var isCheckingForUpdate = false
     // Crash watchdog (managed mode only): brings the server back after an
     // unexpected death, with a backoff so a hard failure cannot loop. Every
     // field here is touched on the main thread (apply() / the menu actions).
@@ -1537,7 +1542,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// a time, so the timer is the main driver (Marcel, 17.12.).
     func scheduleAutoUpdateChecks() {
         checkForSplashUpdateIfNeeded()
-        autoUpdateTimer = Timer.scheduledTimer(withTimeInterval: kUpdateCheckInterval, repeats: true) { [weak self] _ in
+        autoUpdateTimer = Timer.scheduledTimer(withTimeInterval: kUpdateTimerInterval, repeats: true) { [weak self] _ in
             self?.checkForSplashUpdateIfNeeded()
         }
     }
@@ -1550,31 +1555,48 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func checkForSplashUpdateIfNeeded() {
         guard settings.autoUpdateSplash, !settings.agentReadOnly,
               settings.selectedVersion != SplashBarSettings.globalVersion,
-              !isVersionDownloadActive(), !isUpdatingSplash else { return }
+              !isVersionDownloadActive(), !isUpdatingSplash,
+              !isCheckingForUpdate, !isAutoDownloading else { return }
         let last = UserDefaults.standard.object(forKey: kLastSplashUpdateCheck) as? Date
         if let last, Date().timeIntervalSince(last) < kUpdateCheckInterval { return }
-        UserDefaults.standard.set(Date(), forKey: kLastSplashUpdateCheck)
+        isCheckingForUpdate = true
+        // Only the network fetch runs in the background; AppDelegate state
+        // (settings, lastCheckedReleases, the download flags) is read and
+        // written on the main thread alone.
         DispatchQueue.global(qos: .utility).async { [weak self] in
-            guard let self else { return }
             let releases = availableSplashReleases()
-            guard let latest = releases.first else { return }
-            self.lastCheckedReleases = releases
-            guard versionIsNewer(latest.version, than: self.settings.selectedVersion) else { return }
-            if let pending = self.pendingUpdateVersion(),
-               !versionIsNewer(latest.version, than: pending) {
-                return // the pending update already is the latest
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.isCheckingForUpdate = false
+                self.handleFetchedSplashReleases(releases)
             }
-            // Already on disk from an earlier run? Then only the pending
-            // state (menu entry + notification) is missing. Both helpers are
-            // global functions — no self. prefix inside the closure.
-            if localVersionIsComplete(latest.version)
-                || bundledSplashVersionDirectory(forVersion: latest.version) != nil {
-                self.setPendingUpdateVersion(latest.version)
-                self.postUpdateReadyNotification(latest.version)
-                return
-            }
-            self.startAutoDownload(latest.version, releases: releases)
         }
+    }
+
+    /// Main-thread half of a check. An empty list means the fetch failed:
+    /// the timestamp stays untouched so the next timer tick retries.
+    func handleFetchedSplashReleases(_ releases: [SplashRelease]) {
+        guard let latest = releases.first else { return }
+        UserDefaults.standard.set(Date(), forKey: kLastSplashUpdateCheck)
+        lastCheckedReleases = releases
+        // Settings may have changed while the fetch ran.
+        guard settings.autoUpdateSplash, !settings.agentReadOnly,
+              settings.selectedVersion != SplashBarSettings.globalVersion,
+              versionIsNewer(latest.version, than: settings.selectedVersion) else { return }
+        if let pending = pendingUpdateVersion(),
+           !versionIsNewer(latest.version, than: pending) {
+            return // the pending update already is the latest
+        }
+        // Already on disk from an earlier run? Then only the pending state
+        // (menu entry + notification) is missing.
+        if localVersionIsComplete(latest.version)
+            || bundledSplashVersionDirectory(forVersion: latest.version) != nil {
+            setPendingUpdateVersion(latest.version)
+            postUpdateReadyNotification(latest.version)
+            return
+        }
+        guard !isVersionDownloadActive(), !isUpdatingSplash else { return }
+        startAutoDownload(latest.version, releases: releases)
     }
 
     /// Background download of a newer release — deliberately without the
