@@ -120,7 +120,8 @@ backup/restore.
   (recommended — works offline right away) and `SplashBar-Lite.dmg` ships the
   app alone (~1 MB, no bundled runtime) for people who run Splash via
   Homebrew or their own agent; the Lite app downloads versions on demand
-  through its version menu
+  through its version menu, and offers the latest release by itself when no
+  Splash is installed
 - `footprint` tool from Apple's `dev-tools` package (for the memory readout;
   without it the app still works, just shows no number)
 
