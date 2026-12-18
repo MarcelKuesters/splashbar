@@ -1438,7 +1438,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         startItem.isEnabled = state == .stopped && !isUpdatingSplash
         stopItem.isEnabled = state != .stopped && !isUpdatingSplash
         restartItem.isEnabled = state != .stopped && !isUpdatingSplash
-        versionItem.isEnabled = !isUpdatingSplash
+        versionItem.isEnabled = !isUpdatingSplash && !isAutoDownloading
     }
 
     /// `splash --version` of the executable the current selection uses.
@@ -1523,9 +1523,17 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// vanished from disk is dropped instead of offered.
     func refreshUpdateReadyItem() {
         guard let updateReadyItem else { return }
-        guard !settings.agentReadOnly, let version = pendingUpdateVersion(),
-              splashExecutablePath(forVersion: version) != nil else {
-            if !settings.agentReadOnly, pendingUpdateVersion() != nil {
+        guard !settings.agentReadOnly, settings.autoUpdateSplash,
+              let version = pendingUpdateVersion(),
+              splashExecutablePath(forVersion: version) != nil,
+              versionIsNewer(version, than: settings.selectedVersion) else {
+            // Drop a pending version that vanished from disk or that the
+            // user already reached by switching manually; keep it (hidden)
+            // in read-only mode or while auto-update is turned off.
+            if !settings.agentReadOnly, settings.autoUpdateSplash,
+               let version = pendingUpdateVersion(),
+               splashExecutablePath(forVersion: version) == nil
+                || !versionIsNewer(version, than: settings.selectedVersion) {
                 UserDefaults.standard.removeObject(forKey: kPendingUpdateVersion)
             }
             updateReadyItem.isHidden = true
@@ -1533,7 +1541,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         updateReadyItem.title = tr("version.ready", version)
         updateReadyItem.isHidden = false
-        updateReadyItem.isEnabled = true
+        updateReadyItem.isEnabled = !isUpdatingSplash && !isAutoDownloading
     }
 
     /// Schedules the daily update check: one run at launch — throttled to
@@ -1654,6 +1662,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// ~/.splashbar — the bundle and the running version are never touched.
     @objc func showUpdateReadyDialog() {
         guard let version = pendingUpdateVersion() else { return }
+        // switchToSplashVersion expects to own the version change: never
+        // start a second one while a manual switch or a download runs.
+        guard !isUpdatingSplash, !isAutoDownloading, !isVersionDownloadActive() else {
+            NSSound.beep()
+            return
+        }
         guard !settings.agentReadOnly else {
             let alert = NSAlert()
             alert.messageText = tr("version.readonly.title")
@@ -1683,10 +1697,18 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard response == .alertSecondButtonReturn else { return }
 
         let deletePrevious = cleanupCheck?.state == .on
-        setPendingUpdateVersion(nil)
-        // No self capture: the completion only touches globals and the
-        // captured locals — nothing that could form a retain cycle.
-        switchToSplashVersion(version, releases: lastCheckedReleases) {
+        // Same busy state as chooseSplashVersion; switchToSplashVersion
+        // clears it through finishVersionChange().
+        isUpdatingSplash = true
+        versionItem.isEnabled = false
+        startItem.isEnabled = false
+        stopItem.isEnabled = false
+        restartItem.isEnabled = false
+        updateReadyItem.isEnabled = false
+        // Pending is cleared only on success, so a failed or cancelled
+        // switch keeps offering the update.
+        switchToSplashVersion(version, releases: lastCheckedReleases) { [weak self] in
+            self?.setPendingUpdateVersion(nil)
             appendDownloadLog("Auto-Update: Wechsel auf Splash \(version) erfolgreich.")
             if deletePrevious, localSplashVersions().contains(previous) {
                 let directory = splashVersionsDirectory()
@@ -2551,6 +2573,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             alert.messageText = tr("version.readonly.title")
             alert.informativeText = tr("version.readonly.detail")
             runClosableAlert(alert)
+            return
+        }
+        // A background auto-download shares ensureLocalVersion's download
+        // state; a manual switch now would race it for the same directory.
+        guard !isAutoDownloading else {
+            NSSound.beep()
             return
         }
         isUpdatingSplash = true
