@@ -85,7 +85,10 @@ struct SplashBarSettings {
     /// version stays the offline floor. See scheduleAutoUpdateChecks().
     var autoUpdateSplash: Bool
 
-    init(defaults: UserDefaults = .standard) {
+    /// `readAPIKey: false` skips the Keychain: headless CLI modes that never
+    /// use the key (e.g. --check-update) must not block on an access prompt,
+    /// which an ad-hoc-signed rebuild raises again for the same item.
+    init(defaults: UserDefaults = .standard, readAPIKey: Bool = true) {
         versionLabel = Self.appVersion
         launchdLabel = defaults.string(forKey: Key.launchdLabel) ?? Self.defaultLaunchdLabel
         serverURL = URL(string: defaults.string(forKey: Key.serverURL) ?? "") ?? Self.defaultServerURL
@@ -100,8 +103,12 @@ struct SplashBarSettings {
         maxContext = ContextSize(rawValue: defaults.string(forKey: Key.maxContext) ?? "") ?? Self.defaultMaxContext
         // Key lives in the Keychain (issue #21, 5b); a legacy plaintext
         // value migrates on first read and is removed from the plist.
-        APIKeyStore.migrateIfNeeded(defaults: defaults)
-        apiKey = APIKeyStore.read()
+        if readAPIKey {
+            APIKeyStore.migrateIfNeeded(defaults: defaults)
+            apiKey = APIKeyStore.read()
+        } else {
+            apiKey = ""
+        }
         allowedHost = defaults.string(forKey: Key.allowedHost) ?? Self.defaultAllowedHost
         modelCacheDirectory = defaults.string(forKey: Key.modelCacheDirectory) ?? Self.defaultModelCacheDirectory
         // Fresh installs default to the bundled standard version when the
@@ -4295,7 +4302,7 @@ let app = NSApplication.shared
 if CommandLine.arguments.contains("--check-update") {
     // Headless one-shot of the auto-update check: prints what the daily
     // timer would decide. A legitimate "up to date" is not an error.
-    let settings = SplashBarSettings()
+    let settings = SplashBarSettings(readAPIKey: false)
     let pending = UserDefaults.standard.string(forKey: kPendingUpdateVersion)
     print("selected=\(settings.selectedVersion) autoUpdate=\(settings.autoUpdateSplash) readOnly=\(settings.agentReadOnly) pending=\(pending ?? "-")")
     if settings.agentReadOnly {
