@@ -302,6 +302,7 @@ step-by-step instructions; there is deliberately no workaround around it
 /Applications/SplashBar.app/Contents/MacOS/SplashBar --self-test
 /Applications/SplashBar.app/Contents/MacOS/SplashBar --snapshot
 /Applications/SplashBar.app/Contents/MacOS/SplashBar --restore-dry
+/Applications/SplashBar.app/Contents/MacOS/SplashBar --check-update
 ```
 
 `--restore-dry` walks the complete restore chain (mount the snapshot, copy

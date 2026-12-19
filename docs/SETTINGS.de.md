@@ -235,7 +235,7 @@ Sekunden.
   und Health-Check. Der Weg für den schlimmsten Fall: neue Platte, neuer
   Mac, keine Snapshots mehr.
 - **Headless-CLI:** `SplashBar --status | --self-test | --snapshot |
-  --restore-dry` (siehe README, „Hermes-Backup & Wiederherstellung“).
+  --restore-dry | --check-update` (siehe README, „Hermes-Backup & Wiederherstellung“).
 
 Ein Time-Machine- oder sonstiges externes Platten-Backup von `~/` bleibt
 als dritte, vom Mac unabhängige Ebene sinnvoll — die Snapshots selbst

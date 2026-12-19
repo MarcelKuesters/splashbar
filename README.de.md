@@ -317,6 +317,7 @@ macOS-Kontrolle).
 /Applications/SplashBar.app/Contents/MacOS/SplashBar --self-test
 /Applications/SplashBar.app/Contents/MacOS/SplashBar --snapshot
 /Applications/SplashBar.app/Contents/MacOS/SplashBar --restore-dry
+/Applications/SplashBar.app/Contents/MacOS/SplashBar --check-update
 ```
 
 `--restore-dry` durchspielt die komplette Restore-Kette (Snapshot mounten,
