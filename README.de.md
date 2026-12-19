@@ -127,7 +127,8 @@ Speicherbezug, dem Versionswechsel und der Modell-Sicherung bevorzugst.
   Splash 1.8.2 (empfohlen — offline sofort launchfähig) und `SplashBar-Lite.dmg`
   bringt nur die App (~1 MB, ohne gebündelte Runtime) für alle, die Splash über
   Homebrew oder einen eigenen Agenten betreiben; die Lite-App lädt Versionen
-  bei Bedarf über das Versions-Menü
+  bei Bedarf über das Versions-Menü und bietet von sich aus das neueste
+  Release an, wenn kein Splash installiert ist
 - Das `footprint`-Werkzeug aus Apples `dev-tools`-Paket (für die
   Speicheranzeige; ohne es funktioniert die App, zeigt nur keine Zahl)
 

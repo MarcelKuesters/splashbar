@@ -277,6 +277,10 @@ func versionIsNewer(_ candidate: String, than current: String) -> Bool {
 let kLastSplashUpdateCheck = "lastSplashUpdateCheck"
 let kPendingUpdateVersion = "pendingUpdateVersion"
 let kUpdateCheckInterval: TimeInterval = 24 * 3600
+/// How often the timer asks; the stored timestamp, written only after a
+/// successful fetch, keeps real checks to one per kUpdateCheckInterval. A
+/// failed check (offline, GitHub down) is retried at the next tick.
+let kUpdateTimerInterval: TimeInterval = 3600
 
 func compatibilityLabel(for modelID: String, splashVersion: String) -> String {
     guard versionComponents(splashVersion) != nil else { return tr("model.compat.unknown") }
@@ -1119,6 +1123,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var autoUpdateTimer: Timer?
     var isAutoDownloading = false
     var autoDownloadingVersion = ""
+    var isCheckingForUpdate = false
     // Crash watchdog (managed mode only): brings the server back after an
     // unexpected death, with a backoff so a hard failure cannot loop. Every
     // field here is touched on the main thread (apply() / the menu actions).
@@ -1440,7 +1445,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         startItem.isEnabled = state == .stopped && !isUpdatingSplash
         stopItem.isEnabled = state != .stopped && !isUpdatingSplash
         restartItem.isEnabled = state != .stopped && !isUpdatingSplash
-        versionItem.isEnabled = !isUpdatingSplash
+        versionItem.isEnabled = !isUpdatingSplash && !isAutoDownloading
     }
 
     /// `splash --version` of the executable the current selection uses.
@@ -1525,9 +1530,22 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// vanished from disk is dropped instead of offered.
     func refreshUpdateReadyItem() {
         guard let updateReadyItem else { return }
-        guard !settings.agentReadOnly, let version = pendingUpdateVersion(),
-              splashExecutablePath(forVersion: version) != nil else {
-            if !settings.agentReadOnly, pendingUpdateVersion() != nil {
+        // Under the global selection a pending version only exists because
+        // no global install was found (versionForUpdateCheck), so any
+        // release counts as newer.
+        let baseline = settings.selectedVersion == SplashBarSettings.globalVersion
+            ? "0.0" : settings.selectedVersion
+        guard !settings.agentReadOnly, settings.autoUpdateSplash,
+              let version = pendingUpdateVersion(),
+              splashExecutablePath(forVersion: version) != nil,
+              versionIsNewer(version, than: baseline) else {
+            // Drop a pending version that vanished from disk or that the
+            // user already reached by switching manually; keep it (hidden)
+            // in read-only mode or while auto-update is turned off.
+            if !settings.agentReadOnly, settings.autoUpdateSplash,
+               let version = pendingUpdateVersion(),
+               splashExecutablePath(forVersion: version) == nil
+                || !versionIsNewer(version, than: baseline) {
                 UserDefaults.standard.removeObject(forKey: kPendingUpdateVersion)
             }
             updateReadyItem.isHidden = true
@@ -1535,16 +1553,28 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         updateReadyItem.title = tr("version.ready", version)
         updateReadyItem.isHidden = false
-        updateReadyItem.isEnabled = true
+        updateReadyItem.isEnabled = !isUpdatingSplash && !isAutoDownloading
     }
 
     /// Schedules the daily update check: one run at launch — throttled to
     /// 24 h through the stored timestamp so restarts never hammer the GitHub
     /// API — plus a repeating 24 h timer. The app typically runs for weeks at
     /// a time, so the timer is the main driver (Marcel, 17.12.).
+    /// The version the update check compares against: the selected release,
+    /// or "0.0" when the global install is selected but missing (a fresh
+    /// Lite install without Homebrew Splash), so the latest release is
+    /// downloaded and offered instead of leaving the app with nothing to run.
+    /// Nil when a global install exists: the user manages that one.
+    func versionForUpdateCheck() -> String? {
+        if settings.selectedVersion == SplashBarSettings.globalVersion {
+            return globalSplashExecutablePath() == nil ? "0.0" : nil
+        }
+        return settings.selectedVersion
+    }
+
     func scheduleAutoUpdateChecks() {
         checkForSplashUpdateIfNeeded()
-        autoUpdateTimer = Timer.scheduledTimer(withTimeInterval: kUpdateCheckInterval, repeats: true) { [weak self] _ in
+        autoUpdateTimer = Timer.scheduledTimer(withTimeInterval: kUpdateTimerInterval, repeats: true) { [weak self] _ in
             self?.checkForSplashUpdateIfNeeded()
         }
     }
@@ -1556,32 +1586,49 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// errors stay silent — the next daily run retries.
     func checkForSplashUpdateIfNeeded() {
         guard settings.autoUpdateSplash, !settings.agentReadOnly,
-              settings.selectedVersion != SplashBarSettings.globalVersion,
-              !isVersionDownloadActive(), !isUpdatingSplash else { return }
+              versionForUpdateCheck() != nil,
+              !isVersionDownloadActive(), !isUpdatingSplash,
+              !isCheckingForUpdate, !isAutoDownloading else { return }
         let last = UserDefaults.standard.object(forKey: kLastSplashUpdateCheck) as? Date
         if let last, Date().timeIntervalSince(last) < kUpdateCheckInterval { return }
-        UserDefaults.standard.set(Date(), forKey: kLastSplashUpdateCheck)
+        isCheckingForUpdate = true
+        // Only the network fetch runs in the background; AppDelegate state
+        // (settings, lastCheckedReleases, the download flags) is read and
+        // written on the main thread alone.
         DispatchQueue.global(qos: .utility).async { [weak self] in
-            guard let self else { return }
             let releases = availableSplashReleases()
-            guard let latest = releases.first else { return }
-            self.lastCheckedReleases = releases
-            guard versionIsNewer(latest.version, than: self.settings.selectedVersion) else { return }
-            if let pending = self.pendingUpdateVersion(),
-               !versionIsNewer(latest.version, than: pending) {
-                return // the pending update already is the latest
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.isCheckingForUpdate = false
+                self.handleFetchedSplashReleases(releases)
             }
-            // Already on disk from an earlier run? Then only the pending
-            // state (menu entry + notification) is missing. Both helpers are
-            // global functions — no self. prefix inside the closure.
-            if localVersionIsComplete(latest.version)
-                || bundledSplashVersionDirectory(forVersion: latest.version) != nil {
-                self.setPendingUpdateVersion(latest.version)
-                self.postUpdateReadyNotification(latest.version)
-                return
-            }
-            self.startAutoDownload(latest.version, releases: releases)
         }
+    }
+
+    /// Main-thread half of a check. An empty list means the fetch failed:
+    /// the timestamp stays untouched so the next timer tick retries.
+    func handleFetchedSplashReleases(_ releases: [SplashRelease]) {
+        guard let latest = releases.first else { return }
+        UserDefaults.standard.set(Date(), forKey: kLastSplashUpdateCheck)
+        lastCheckedReleases = releases
+        // Settings may have changed while the fetch ran.
+        guard settings.autoUpdateSplash, !settings.agentReadOnly,
+              let current = versionForUpdateCheck(),
+              versionIsNewer(latest.version, than: current) else { return }
+        if let pending = pendingUpdateVersion(),
+           !versionIsNewer(latest.version, than: pending) {
+            return // the pending update already is the latest
+        }
+        // Already on disk from an earlier run? Then only the pending state
+        // (menu entry + notification) is missing.
+        if localVersionIsComplete(latest.version)
+            || bundledSplashVersionDirectory(forVersion: latest.version) != nil {
+            setPendingUpdateVersion(latest.version)
+            postUpdateReadyNotification(latest.version)
+            return
+        }
+        guard !isVersionDownloadActive(), !isUpdatingSplash else { return }
+        startAutoDownload(latest.version, releases: releases)
     }
 
     /// Background download of a newer release — deliberately without the
@@ -1639,6 +1686,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// ~/.splashbar — the bundle and the running version are never touched.
     @objc func showUpdateReadyDialog() {
         guard let version = pendingUpdateVersion() else { return }
+        // switchToSplashVersion expects to own the version change: never
+        // start a second one while a manual switch or a download runs.
+        guard !isUpdatingSplash, !isAutoDownloading, !isVersionDownloadActive() else {
+            NSSound.beep()
+            return
+        }
         guard !settings.agentReadOnly else {
             let alert = NSAlert()
             alert.messageText = tr("version.readonly.title")
@@ -1668,10 +1721,18 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard response == .alertSecondButtonReturn else { return }
 
         let deletePrevious = cleanupCheck?.state == .on
-        setPendingUpdateVersion(nil)
-        // No self capture: the completion only touches globals and the
-        // captured locals — nothing that could form a retain cycle.
-        switchToSplashVersion(version, releases: lastCheckedReleases) {
+        // Same busy state as chooseSplashVersion; switchToSplashVersion
+        // clears it through finishVersionChange().
+        isUpdatingSplash = true
+        versionItem.isEnabled = false
+        startItem.isEnabled = false
+        stopItem.isEnabled = false
+        restartItem.isEnabled = false
+        updateReadyItem.isEnabled = false
+        // Pending is cleared only on success, so a failed or cancelled
+        // switch keeps offering the update.
+        switchToSplashVersion(version, releases: lastCheckedReleases) { [weak self] in
+            self?.setPendingUpdateVersion(nil)
             appendDownloadLog("Auto-Update: Wechsel auf Splash \(version) erfolgreich.")
             if deletePrevious, localSplashVersions().contains(previous) {
                 let directory = splashVersionsDirectory()
@@ -2536,6 +2597,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             alert.messageText = tr("version.readonly.title")
             alert.informativeText = tr("version.readonly.detail")
             runClosableAlert(alert)
+            return
+        }
+        // A background auto-download shares ensureLocalVersion's download
+        // state; a manual switch now would race it for the same directory.
+        guard !isAutoDownloading else {
+            NSSound.beep()
             return
         }
         isUpdatingSplash = true
@@ -4309,7 +4376,8 @@ if CommandLine.arguments.contains("--check-update") {
         print("SKIP: external-agent read-only mode")
     } else if !settings.autoUpdateSplash {
         print("SKIP: auto-update disabled in settings")
-    } else if settings.selectedVersion == SplashBarSettings.globalVersion {
+    } else if settings.selectedVersion == SplashBarSettings.globalVersion,
+              globalSplashExecutablePath() != nil {
         print("SKIP: global version (user-managed)")
     } else {
         let releases = availableSplashReleases()
@@ -4317,7 +4385,9 @@ if CommandLine.arguments.contains("--check-update") {
             print("CHECK_UPDATE_ERROR: no releases fetched (offline or GitHub unreachable)")
             exit(1)
         }
-        if versionIsNewer(latest.version, than: settings.selectedVersion) {
+        let current = settings.selectedVersion == SplashBarSettings.globalVersion
+            ? "0.0" : settings.selectedVersion
+        if versionIsNewer(latest.version, than: current) {
             print("UPDATE_AVAILABLE latest=\(latest.version) alreadyDownloaded=\(localVersionIsComplete(latest.version))")
         } else {
             print("UP_TO_DATE latest=\(latest.version)")
