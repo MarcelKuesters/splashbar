@@ -216,7 +216,7 @@ worst case.
   quarantine (`import-<timestamp>`), rollback and health check. The
   worst-case path: new disk, new Mac, no snapshots left.
 - **Headless CLI:** `SplashBar --status | --self-test | --snapshot |
-  --restore-dry` (see README, "Hermes backup & restore").
+  --restore-dry | --check-update` (see README, "Hermes backup & restore").
 
 A Time Machine or other disk backup of `~/` remains a sensible third,
 Mac-independent level — the snapshots here live on the data volume.

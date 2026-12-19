@@ -84,58 +84,60 @@ jobs:
             SplashBar-Lite.dmg
             SplashBar-Lite.dmg.sha256
           body: |
-            **Neu in 1.4.4 — Splash automatisch aktuell halten, Lite-DMG, laufende Version sichtbar**
+            **Neu in 1.4.5 — Auto-Update gehärtet, ehrlicher „Update bereit“-Eintrag, Lite ohne Splash startet**
 
-            - **Splash automatisch aktuell halten:** ein täglicher Check vergleicht
-              deine Version mit dem neuesten veröffentlichten Splash-Release.
-              Neuere Versionen laden im Hintergrund herunter (SHA-256-geprüft)
-              und erscheinen als Menü-Eintrag. **Der Wechsel fragt immer erst
-              nach** — der Dialog warnt vor dem Server-Neustart und gibt Zeit,
-              laufende Anfragen zu beenden. Opt-in-Checkbox: die ersetzte
-              Version danach löschen (nie automatisch, nie das Bundle). Über die
-              Einstellungen abschaltbar; im Modus „Eigener Agent — nur lesen"
-              und für die globale Version entfällt der Check — dort gehört die
-              Infrastruktur dir.
-            - **Zwei DMG-Varianten:** `SplashBar.dmg` bündelt Splash 1.8.2
-              (Standard — offline sofort launchfähig). Neu: `SplashBar-Lite.dmg`
-              bringt nur die App (~1 MB, ohne gebündelte Runtime) für
-              Homebrew-/External-Agent-Nutzer; die Lite-App lädt Versionen bei
-              Bedarf über das Versions-Menü.
-            - **Versionszeile zeigt die tatsächlich laufende Version** (#33):
-              sie aktualisiert sich bei jedem Menü-Öffnen und meldet nach
-              z. B. `brew upgrade` den veralteten Zustand („1.8.1 läuft
-              (1.8.2 installiert; zum Aktualisieren neu starten)").
-            - **Read-only-Modus weiter gehärtet** (#34): `build.sh` fasst die
-              plist eines fremden Agents nicht mehr an, und Beenden fragt
-              vorher nach, bevor der externe Server gestoppt wird.
-            - **Build-Hygiene:** sämtliche Compiler-Warnungen aufgelöst.
+            - **Update-Check abgesichert (#37):** Sämtliche Zustandsänderungen
+              des Checks laufen jetzt ausschließlich auf dem Haupt-Thread —
+              keine Daten-Races mehr mit dem Menü. Ein fehlgeschlagener Check
+              (offline, GitHub nicht erreichbar) blockiert nicht mehr 24 h:
+              er wird binnen einer Stunde erneut versucht, das Tageslimit
+              bleibt ein echter Erfolg pro Tag.
+            - **„Update bereit“-Eintrag konsistent (#37):** Der Eintrag
+              erscheint nur für tatsächlich neuere Versionen — nie für
+              bereits installierte oder übersprungene. Ein abgebrochener oder
+              fehlgeschlagener Wechsel wirft das Angebot nicht mehr weg (der
+              Eintrag fällt erst nach erfolgreichem Umstieg). Solange ein
+              Wechsel oder Download läuft, blockiert der Eintrag sich selbst
+              und das Versions-Menü — keine parallelen Doppel-Wechsel mehr.
+              Ist Auto-Update ausgeschaltet, verschwindet der Eintrag.
+            - **Lite ohne Splash startet jetzt (#37):** Eine frische
+              Lite-Installation ohne Splash im System lädt automatisch das
+              neueste Release herunter und bietet es per gewohntem Dialog an
+              — statt ohne launchbare Version dazustehen. Ein vorhandenes
+              globales Splash (Homebrew o. ä.) wird niemals angefasst.
+            - **CLI-Fix (#36):** `--check-update` hängt nicht mehr an einem
+              Keychain-Dialog, wenn ein API-Key gespeichert ist — der
+              Headless-Modus liest bewusst keinen Key.
+            - **Doku-Sync:** Die CLI-Beispiele führen jetzt `--check-update`;
+              die Auto-Update-Doku beschreibt die stündlichen Versuche mit
+              Retry.
 
             ---
 
-            **What's new in 1.4.4 — automatic Splash updates, Lite DMG, running version visible**
+            **What's new in 1.4.5 — hardened auto-update, honest "update ready" entry, Lite boots without Splash**
 
-            - **Keep Splash up to date automatically:** a daily check compares
-              your version with the latest published Splash release. Newer
-              versions download in the background (SHA-256 verified) and appear
-              as a menu entry. **The switch always asks first** — the dialog
-              warns about the server restart and gives you time to finish
-              running requests. Opt-in checkbox: delete the replaced version
-              afterwards (never automatic, never the bundle). Toggleable in
-              Settings; the check is skipped in External agent read-only mode
-              and for the global version — there you own the infrastructure.
-            - **Two DMG variants:** `SplashBar.dmg` bundles Splash 1.8.2
-              (standard — launchable offline right away). New:
-              `SplashBar-Lite.dmg` ships the app alone (~1 MB, no bundled
-              runtime) for Homebrew/external-agent users; the Lite app
-              downloads versions on demand through its version menu.
-            - **Version line shows the version actually running** (#33):
-              refreshed whenever the menu opens, and it reports the stale
-              state after e.g. `brew upgrade` ("1.8.1 running (1.8.2
-              installed; restart to update)").
-            - **Read-only mode hardened further** (#34): `build.sh` no longer
-              touches a foreign agent's plist, and Quit asks before stopping
-              the external server.
-            - **Build hygiene:** all compiler warnings resolved.
+            - **Update check hardened (#37):** All state changes of the check
+              now run on the main thread only — no more data races with the
+              menu. A failed check (offline, GitHub unreachable) no longer
+              blocks for 24 h: it is retried within the hour, while the daily
+              limit stays one successful check per day.
+            - **"Update ready" entry stays consistent (#37):** The entry
+              appears only for genuinely newer versions — never for installed
+              or skipped ones. A cancelled or failed switch no longer drops
+              the offer (the entry clears only after a successful switch).
+              While a switch or download runs, the entry blocks itself and
+              the version menu — no more parallel double-switches. With
+              auto-update turned off, the entry disappears.
+            - **Lite boots without Splash (#37):** A fresh Lite install
+              without Splash on the system downloads the latest release
+              automatically and offers it through the usual dialog — instead
+              of ending up with nothing launchable. An existing global Splash
+              (Homebrew etc.) is never touched.
+            - **CLI fix (#36):** `--check-update` no longer hangs on a
+              Keychain dialog when an API key is stored — the headless mode
+              deliberately skips the key read.
+            - **Docs synced:** The CLI examples now include `--check-update`;
+              the auto-update docs describe the hourly retry behaviour.
 
             **Install:** open the DMG and drag **SplashBar** into
             **Applications**. Unsure which variant? Take the standard
