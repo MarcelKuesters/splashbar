@@ -336,7 +336,12 @@ func localModels(in rootPath: String, source: String) -> [LocalModel] {
     }
 
     if root.lastPathComponent.hasPrefix("models--") {
-        let components = root.lastPathComponent.replacingOccurrences(of: "models--", with: "").components(separatedBy: "--")
+        // Strip ONLY the leading "models--" prefix: an owner such as
+        // "meta-models" contains "models--" again inside the folder name,
+        // and a global replace would swallow it and break the owner/repo
+        // split (the repo would silently drop out of the scan).
+        let components = String(root.lastPathComponent.dropFirst("models--".count))
+            .components(separatedBy: "--")
         if components.count >= 2 && modelPayloadExists(in: root) {
             add("\(components[0])/\(components.dropFirst().joined(separator: "--"))")
         }
@@ -348,8 +353,9 @@ func localModels(in rootPath: String, source: String) -> [LocalModel] {
     // Hugging Face Hub cache: models--publisher--repository/snapshots/<revision>/...
     if let entries = try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]) {
         for entry in entries where entry.lastPathComponent.hasPrefix("models--") {
-            let components = entry.lastPathComponent
-                .replacingOccurrences(of: "models--", with: "")
+            // Only the leading prefix goes — see the note in the branch
+            // above; owners like "meta-models" would otherwise break here.
+            let components = String(entry.lastPathComponent.dropFirst("models--".count))
                 .components(separatedBy: "--")
             guard components.count >= 2 else { continue }
             let snapshots = entry.appendingPathComponent("snapshots", isDirectory: true)
@@ -468,8 +474,12 @@ func availableModelChoices(additionalPath: String, splashVersion: String, preser
     // Only models that are actually on this Mac; suggestions that were
     // never downloaded are noise in a picker.
     var models = availableLocalModels(additionalPath: additionalPath)
-    // DFlash2 draft repositories are not servable main models.
-    models.removeAll { $0.id.lowercased().hasSuffix("-dflash2") }
+    // Draft repositories are not servable main models. The -DFlash2 suffix
+    // covers the incoai drafts; a catalog entry's resolved draft repo is
+    // filtered too — Glimmer's draft lives under meta-models and ends in
+    // -assistant, which no suffix rule would catch.
+    let draftRepos = Set(ModelCatalog().allEntries.map { draftRepoID(for: $0.id) })
+    models.removeAll { $0.id.lowercased().hasSuffix("-dflash2") || draftRepos.contains($0.id) }
     // A repo scanned without its variant is redundant when a variant of the
     // same repo is present.
     let variantIDs = Set(models.map(\.id).filter { $0.contains(":") })
@@ -2626,7 +2636,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 // list cannot be loaded at all (no network, GitHub down) —
                 // they seed ~/.splashbar without any download; without any
                 // entry there is nothing to select.
-                let releaseVersions = releases.map(\.version)
+                // The picker offers the three newest upstream releases plus
+                // every version installed or bundled locally; the full
+                // GitHub history (back to 1.0) is noise nobody switches to
+                // from here — older versions stay downloadable by hand from
+                // GitHub. The download path still receives the full list.
+                let releaseVersions = Array(releases.prefix(3).map(\.version))
                 let offlineVersions = Array(Set(localVersions + bundledVersions))
                 let mergedVersions = (releaseVersions
                     + offlineVersions.filter { !releaseVersions.contains($0) })
@@ -4161,7 +4176,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let siblings = (try? FileManager.default.contentsOfDirectory(atPath: hubRoot.path)) ?? []
             let othersKeepFamily = siblings.contains { folder in
                 guard folder.hasPrefix("models--") else { return false }
-                let id = folder.replacingOccurrences(of: "models--", with: "")
+                // Leading prefix only — owners like "meta-models" contain
+                // "models--" again and would otherwise never match.
+                let id = String(folder.dropFirst("models--".count))
                     .replacingOccurrences(of: "--", with: "/")
                 return familyName(of: id) == family
             }

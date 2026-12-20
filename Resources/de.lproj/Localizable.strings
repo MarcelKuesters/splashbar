@@ -188,6 +188,7 @@ Der Vorgang läuft; bitte warte, bis er abgeschlossen ist.";
 "model.about.largest" = "Größtes Modell";
 "model.about.smallest" = "Kleinster Download";
 "model.about.newest" = "Neuestes Modell, 1M-Token-Kontext";
+"model.about.multimodal" = "Bilder, 1M-Token-Kontext";
 "model.about.agentic" = "Agenticer Allrounder";
 "model.about.agentsmallest" = "Agentic, kleinster Download";
 
