@@ -49,7 +49,10 @@ Zusätzlich wechselt der **Versionsauswahl** im Menü (ein Menüeintrag, kein
 Einstellungsfeld) zwischen der globalen Splash-Installation in deinem PATH
 (Homebrew, …) und stabilen GitHub-Releases — die werden nach
 `~/.splashbar/splash-versions/<version>` heruntergeladen und nur von
-SplashBar verwendet, ohne den PATH anzufassen. Versionen, die mit der App
+SplashBar verwendet, ohne den PATH anzufassen. Die Auswahl listet die
+**drei neuesten** GitHub-Releases plus alle lokal installierten und
+gebündelten Versionen; ältere Releases gibt es bei Bedarf weiterhin
+direkt von GitHub. Versionen, die mit der App
 gebündelt sind (`Contents/Resources/splash-versions/`), erscheinen ebenfalls
 in der Auswahl (als Standard markiert) und laufen direkt aus dem Bundle —
 ohne Download und offline. `~/.splashbar/splash-versions` ist damit optional:
@@ -80,9 +83,9 @@ der Watchdog aus (du besitzt den Lebenszyklus).
 
 Der Menüeintrag öffnet ein eigenes Download-Fenster — kein Teil der
 Einstellungen — mit dem Katalog der unterstützten GGUF-Modelle
-(Qwen4-35B-A3B, Qwen3.6-35B-A3B, Qwen3.8-27B, Inkling-2-Mini,
-Ternary-Bonsai-2.5-27B — Spiegel der
-suggested-models.tsv von Splash 1.8.2). Jede Zeile
+(Qwen4-35B-A3B, Qwen3.6-35B-A3B, Qwen3.8-27B, Muse-Glimmer-1.5-30B,
+Inkling-2-Mini, Ternary-Bonsai-2.5-27B — Spiegel der
+suggested-models.tsv von Splash 1.9.0). Jede Zeile
 nennt Downloadgröße und RAM-Bedarf; pro Modell wählt der Katalog 
 die Variante, die zum Arbeitsspeicher des Macs passt.
 
@@ -91,7 +94,8 @@ die Variante, die zum Arbeitsspeicher des Macs passt.
   bevorzugt) und den DFlash2-Draft der Familie, die die Engine für das
   Modell meldet (Ternary-Bonsai-2.5-27B ist eine Ternary-Quantisierung
   von Qwen3.8-27B und nutzt deren Draft; Inkling-2-Mini hat einen eigenen
-  Draft bei incoai).
+  Draft bei incoai; Muse-Glimmer-1.5-30B nutzt Metas eigenen Draft unter
+  meta-models und wird ab Splash 1.9.0 ausgeliefert).
 - Die Dateien landen im Standard-Hugging-Face-Hub-Cache
   (`blobs/<sha256>` + Snapshot-Symlinks + `refs/main`), geprüft gegen die
   SHA-256, die der Hub meldet — `splash serve` findet alles auch offline

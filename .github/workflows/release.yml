@@ -84,69 +84,62 @@ jobs:
             SplashBar-Lite.dmg
             SplashBar-Lite.dmg.sha256
           body: |
-            **Neu in 1.4.5 — Auto-Update gehärtet, ehrlicher „Update bereit“-Eintrag, Lite ohne Splash startet**
+            **Neu in 1.4.6 — Muse Glimmer im Modellkatalog, Picker-Fix, aufgeräumte Versionsauswahl**
 
-            - **Update-Check abgesichert (#37):** Sämtliche Zustandsänderungen
-              des Checks laufen jetzt ausschließlich auf dem Haupt-Thread —
-              keine Daten-Races mehr mit dem Menü. Ein fehlgeschlagener Check
-              (offline, GitHub nicht erreichbar) blockiert nicht mehr 24 h:
-              er wird binnen einer Stunde erneut versucht, das Tageslimit
-              bleibt ein echter Erfolg pro Tag.
-            - **„Update bereit“-Eintrag konsistent (#37):** Der Eintrag
-              erscheint nur für tatsächlich neuere Versionen — nie für
-              bereits installierte oder übersprungene. Ein abgebrochener oder
-              fehlgeschlagener Wechsel wirft das Angebot nicht mehr weg (der
-              Eintrag fällt erst nach erfolgreichem Umstieg). Solange ein
-              Wechsel oder Download läuft, blockiert der Eintrag sich selbst
-              und das Versions-Menü — keine parallelen Doppel-Wechsel mehr.
-              Ist Auto-Update ausgeschaltet, verschwindet der Eintrag.
-            - **Lite ohne Splash startet jetzt (#37):** Eine frische
-              Lite-Installation ohne Splash im System lädt automatisch das
-              neueste Release herunter und bietet es per gewohntem Dialog an
-              — statt ohne launchbare Version dazustehen. Ein vorhandenes
-              globales Splash (Homebrew o. ä.) wird niemals angefasst.
-            - **CLI-Fix (#36):** `--check-update` hängt nicht mehr an einem
-              Keychain-Dialog, wenn ein API-Key gespeichert ist — der
-              Headless-Modus liest bewusst keinen Key.
-            - **Doku-Sync:** Die CLI-Beispiele führen jetzt `--check-update`;
-              die Auto-Update-Doku beschreibt die stündlichen Versuche mit
-              Retry.
+            - **Muse Glimmer 1.5 im Katalog:** Der Download-Katalog folgt
+              Splash 1.9.0 — neu dabei ist Metas multimodales
+              Muse-Glimmer-1.5-30B (Bilder + Video, 1M-Token-Kontext,
+              23 GB Download, 36 GB RAM) sowie kleinere 16-GB-Varianten für
+              Qwen4 (UD-Q2_K_XL, 29 GB) und Inkling-2-Mini (UD-Q2_K_XL,
+              11 GB). Ausgeliefert wird die Familie ab Splash 1.9.0 — den
+              Engine-Wechsel bietet die App per Auto-Update an.
+            - **Picker-Fix:** Cache-Ordner von Modellen mit Besitzznamen,
+              der „models" enthält (z. B. meta-models), fielen beim
+              Cache-Scan still heraus — ein geladenes Modell war danach
+              nicht wählbar. Der Scan entfernt jetzt nur noch das führende
+              `models--`-Präfix; Draft-Repos (auch die von meta-models)
+              werden sauber aus dem Picker gefiltert.
+            - **Versionsauswahl aufgeräumt:** Das Menü listet nur noch die
+              drei neuesten Splash-Releases plus alle installierten und
+              gebündelten Versionen — die gesamte GitHub-Historie entfällt;
+              ältere Versionen bleiben direkt von GitHub holbar. Der Eintrag
+              für eine globale Installation (PATH/Homebrew) bleibt.
+            - **Doku-Sync:** Die Einstellungs-Doku (de/en) beschreibt
+              Katalog und Versionsauswahl im neuen Zustand.
 
             ---
 
-            **What's new in 1.4.5 — hardened auto-update, honest "update ready" entry, Lite boots without Splash**
+            **What's new in 1.4.6 — Muse Glimmer in the model catalog, picker fix, tidied version selector**
 
-            - **Update check hardened (#37):** All state changes of the check
-              now run on the main thread only — no more data races with the
-              menu. A failed check (offline, GitHub unreachable) no longer
-              blocks for 24 h: it is retried within the hour, while the daily
-              limit stays one successful check per day.
-            - **"Update ready" entry stays consistent (#37):** The entry
-              appears only for genuinely newer versions — never for installed
-              or skipped ones. A cancelled or failed switch no longer drops
-              the offer (the entry clears only after a successful switch).
-              While a switch or download runs, the entry blocks itself and
-              the version menu — no more parallel double-switches. With
-              auto-update turned off, the entry disappears.
-            - **Lite boots without Splash (#37):** A fresh Lite install
-              without Splash on the system downloads the latest release
-              automatically and offers it through the usual dialog — instead
-              of ending up with nothing launchable. An existing global Splash
-              (Homebrew etc.) is never touched.
-            - **CLI fix (#36):** `--check-update` no longer hangs on a
-              Keychain dialog when an API key is stored — the headless mode
-              deliberately skips the key read.
-            - **Docs synced:** The CLI examples now include `--check-update`;
-              the auto-update docs describe the hourly retry behaviour.
+            - **Muse Glimmer 1.5 in the catalog:** The download catalog
+              follows Splash 1.9.0 — new is Meta's multimodal
+              Muse-Glimmer-1.5-30B (images + video, 1M-token context, 23 GB
+              download, 36 GB RAM) plus smaller 16 GB variants for Qwen4
+              (UD-Q2_K_XL, 29 GB) and Inkling-2-Mini (UD-Q2_K_XL, 11 GB).
+              The family is served from Splash 1.9.0 on — the app's
+              auto-update offers the engine switch.
+            - **Picker fix:** Cache folders of models whose owner name
+              contains "models" (e.g. meta-models) silently dropped out of
+              the cache scan — a downloaded model was not selectable
+              afterwards. The scan now strips only the leading `models--`
+              prefix; draft repositories (including meta-models' own) are
+              filtered out of the picker properly.
+            - **Version selector tidied:** The menu lists only the three
+              newest Splash releases plus every installed and bundled
+              version — the full GitHub history is gone; older versions
+              stay downloadable directly from GitHub. The entry for a
+              global (PATH/Homebrew) install remains.
+            - **Docs synced:** The settings docs (de/en) describe catalog
+              and version selector in their new state.
 
             **Install:** open the DMG and drag **SplashBar** into
             **Applications**. Unsure which variant? Take the standard
             `SplashBar.dmg` — it works offline out of the box.
 
             **First launch:** this build is ad-hoc signed only (no Apple
-            Developer account), so macOS Gatekeeper shows a warning the first
-            time. Right-click the app in Applications → **Open** → confirm
-            once; from then on it starts normally.
+            Developer account), so macOS Gatekeeper shows a warning the
+            first time. Right-click the app in Applications → **Open** →
+            confirm once; from then on it starts normally.
 
             Requires **macOS 26.4+**. The standard Splash 1.8.2 runtime is
             bundled — no separate Splash installation needed. Additional

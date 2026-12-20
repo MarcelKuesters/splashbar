@@ -31,7 +31,7 @@ struct ModelCatalog {
     init() {
         // The models this app supports end to end — GGUF only (our
         // downloader fetches GGUF repos; MLX rows would download nothing).
-        // Mirrors the suggested-models.tsv of Splash 1.8.2. Beside the
+        // Mirrors the suggested-models.tsv of Splash 1.9.0. Beside the
         // 36 GB variants, the smaller quant variants stay listed so the
         // per-machine rule (suggestions) can offer Qwen on 24 GB Macs.
         // Flash-Next (64-113 GB) and Ornith (128 GB) fit no consumer Mac;
@@ -41,13 +41,16 @@ struct ModelCatalog {
             Entry(id: "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M", name: "Qwen4-35B-A3B",
                   memoryGB: 24, downloadGB: 37,
                   aboutKey: "model.about.newest", isMLX: false),
+            Entry(id: "unsloth/Qwen4-35B-A3B-GGUF:UD-Q2_K_XL", name: "Qwen4-35B-A3B",
+                  memoryGB: 16, downloadGB: 29,
+                  aboutKey: "model.about.newest", isMLX: false),
 
             // Qwen3.6-35B-A3B — Fast all-rounder
             Entry(id: "unsloth/Qwen3.6-35B-A3B-GGUF:UD-Q4_K_M", name: "Qwen3.6-35B-A3B",
                   memoryGB: 36, downloadGB: 24,
                   aboutKey: "model.about.allrounder", isMLX: false),
             Entry(id: "unsloth/Qwen3.6-35B-A3B-GGUF:UD-Q2_K_XL", name: "Qwen3.6-35B-A3B",
-                  memoryGB: 24, downloadGB: 14,
+                  memoryGB: 16, downloadGB: 14,
                   aboutKey: "model.about.allrounder", isMLX: false),
 
             // Qwen3.8-27B — Strongest at this size, slower
@@ -58,6 +61,14 @@ struct ModelCatalog {
                   memoryGB: 24, downloadGB: 16,
                   aboutKey: "model.about.strongest", isMLX: false),
 
+            // Muse-Glimmer-1.5-30B — Meta's multimodal family: images and
+            // video, 1M-token context. Its draft repo lives under
+            // meta-models, not incoai (see draftFamilyOverrides); Splash
+            // 1.9.0+ serves the family.
+            Entry(id: "meta-models/Muse-Glimmer-1.5-30B-GGUF:INT4-Q4_K", name: "Muse-Glimmer-1.5-30B",
+                  memoryGB: 36, downloadGB: 23,
+                  aboutKey: "model.about.multimodal", isMLX: false),
+
             // Inkling-2-Mini — Agentic all-rounder; vision tower and its
             // own incoai DFlash2 draft
             Entry(id: "unsloth/Inkling-2-Mini-GGUF:UD-Q4_K_M", name: "Inkling-2-Mini",
@@ -65,6 +76,9 @@ struct ModelCatalog {
                   aboutKey: "model.about.agentic", isMLX: false),
             Entry(id: "unsloth/Inkling-2-Mini-GGUF:UD-IQ3_XXS", name: "Inkling-2-Mini",
                   memoryGB: 24, downloadGB: 13,
+                  aboutKey: "model.about.agentic", isMLX: false),
+            Entry(id: "unsloth/Inkling-2-Mini-GGUF:UD-Q2_K_XL", name: "Inkling-2-Mini",
+                  memoryGB: 16, downloadGB: 11,
                   aboutKey: "model.about.agentic", isMLX: false),
 
             // Ternary-Bonsai-2.5-27B — Agentic, smallest download; ternary

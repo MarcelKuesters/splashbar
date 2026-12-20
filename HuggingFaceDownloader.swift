@@ -455,6 +455,10 @@ let draftFamilyOverrides: [String: String] = [
     "Ternary-Bonsai-2-27B": "Qwen3.8-27B",
     // Ternary-Bonsai-2.5-27B: same story — its base_model is Qwen/Qwen3.8-27B.
     "Ternary-Bonsai-2.5-27B": "Qwen3.8-27B",
+    // Muse Glimmer's draft is published by Meta under its own org, not
+    // incoai (Splash 1.9.0 families.py: meta-models/Muse-Glimmer-1.5-30B-
+    // assistant) — the default incoai/<family>-DFlash2 does not resolve it.
+    "Muse-Glimmer-1.5-30B": "meta-models/Muse-Glimmer-1.5-30B-assistant",
     // Qwen4 needs NO override: since Splash 1.8.0 its DFlash2 draft lives at
     // incoai/Qwen4-35B-A3B-DFlash2 (RadixArk's is a former_drafts entry) —
     // the default incoai/<family>-DFlash2 resolves it correctly. A stale

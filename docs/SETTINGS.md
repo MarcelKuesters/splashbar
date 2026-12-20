@@ -49,7 +49,9 @@ In addition, the **version selector** in the menu (a menu entry, not a
 settings field) switches between the global Splash install on the user's PATH
 (Homebrew, …) and stable GitHub releases, which are downloaded to
 `~/.splashbar/splash-versions/<version>` and used by SplashBar only, without
-touching the PATH. Versions bundled with the app
+touching the PATH. The selector lists the **three newest** GitHub releases
+plus every installed and bundled version; older releases stay available
+directly from GitHub if you need them. Versions bundled with the app
 (`Contents/Resources/splash-versions/`) also appear in the selector (marked as
 the standard) and run straight from the bundle — no download, works offline.
 `~/.splashbar/splash-versions` is thus optional: it only holds additional
@@ -78,9 +80,9 @@ backup log. In **External agent — read-only** mode the watchdog is off
 
 The menu opens a dedicated download window — not part of the settings —
 with a catalog of the supported GGUF models (Qwen4-35B-A3B, Qwen3.6-35B-A3B,
-Qwen3.8-27B, Inkling-2-Mini, Ternary-Bonsai-2.5-27B —
-the mirror of Splash 1.8.2's suggested-models.tsv) and the smaller quant
-variants for 24 GB Macs. Each row states its download size and RAM
+Qwen3.8-27B, Muse-Glimmer-1.5-30B, Inkling-2-Mini, Ternary-Bonsai-2.5-27B —
+the mirror of Splash 1.9.0's suggested-models.tsv) and the smaller quant
+variants for smaller Macs. Each row states its download size and RAM
 requirement, and the catalog picks, per model, the variant that fits the
 Mac's memory.
 
@@ -89,7 +91,8 @@ Mac's memory.
   and the DFlash2 draft of the family the engine reports for the model
   (Ternary-Bonsai-2.5-27B is a ternary quantization of
   Qwen3.8-27B and uses its draft; Inkling-2-Mini has its own draft at
-  incoai).
+  incoai; Muse-Glimmer-1.5-30B uses Meta's own draft under meta-models
+  and is served from Splash 1.9.0 on).
 - Files land in the standard Hugging Face hub cache
   (`blobs/<sha256>` + snapshot symlinks + `refs/main`), verified against
   the SHA-256 the Hub reports — so `splash serve` finds everything even
