@@ -116,7 +116,7 @@ Speicherbezug, dem Versionswechsel und der Modell-Sicherung bevorzugst.
 ## Voraussetzungen
 
 - macOS 26.4+ (entspricht der Splash-Engine)
-- [Splash](https://github.com/incoai/splash) — **SplashBar bringt Splash 1.8.2
+- [Splash](https://github.com/incoai/splash) — **SplashBar bringt Splash 1.9.1
   gebündelt mit**: die gebündelte Version ist die Standard-Version und läuft
   direkt aus dem App-Bundle — weder Vor-Installation noch Download noch
   Netzwerk nötig. Alternativ zeige sie auf ein bereits installiertes und als
@@ -124,7 +124,7 @@ Speicherbezug, dem Versionswechsel und der Modell-Sicherung bevorzugst.
   GitHub-Releases im Versionsmenü — SplashBar verwaltet diese Kopien in
   `~/.splashbar/splash-versions`, ohne deinen PATH anzufassen
 - Jedes Release erscheint in **zwei DMG-Varianten**: `SplashBar.dmg` bündelt
-  Splash 1.8.2 (empfohlen — offline sofort launchfähig) und `SplashBar-Lite.dmg`
+  Splash 1.9.1 (empfohlen — offline sofort launchfähig) und `SplashBar-Lite.dmg`
   bringt nur die App (~1 MB, ohne gebündelte Runtime) für alle, die Splash über
   Homebrew oder einen eigenen Agenten betreiben; die Lite-App lädt Versionen
   bei Bedarf über das Versions-Menü und bietet von sich aus das neueste
