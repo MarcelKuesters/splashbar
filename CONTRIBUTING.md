@@ -1,6 +1,6 @@
 # Contributing to SplashBar
 
-Thanks for helping! The project is deliberately small (one Swift file), so
+Thanks for helping! The project is deliberately small (five Swift files), so
 there's a low barrier to entry.
 
 ## How to contribute
@@ -21,10 +21,11 @@ there's a low barrier to entry.
 ### Good first contributions
 
 - Showing the currently loaded model (from `GET /v1/models`) in the menu
-- Extending the translations (de, en, fr, es, ja, zh are covered; see `Resources/<lang>.lproj/`)
+- Extending the translations (de, en, es, fr, ja, ru, zh are covered; see `Resources/<lang>.lproj/`)
 - An Apple Silicon memory readout that doesn't shell out to `footprint`
   (via `proc_info`/`host_statistics`)
-- A release workflow (`brew` tap or DMG in GitHub Actions)
+- A Homebrew tap formula — releases already ship both DMG variants through
+  the GitHub Actions release workflow
 
 ## Conventions
 

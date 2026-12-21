@@ -3,7 +3,7 @@
 **Language: English | [Deutsch](SETTINGS.de.md)**
 
 SplashBar is a **controller** for a local Splash inference server — and it
-brings the standard runtime along: Splash 1.8.2 is bundled under
+brings the standard runtime along: Splash 1.9.1 is bundled under
 `Contents/Resources/splash-versions/` and runs straight from the app, with no
 separate install needed. It works on top of two independent subsystems, and
 almost every setting belongs to exactly one of them:
@@ -81,7 +81,7 @@ backup log. In **External agent — read-only** mode the watchdog is off
 The menu opens a dedicated download window — not part of the settings —
 with a catalog of the supported GGUF models (Qwen4-35B-A3B, Qwen3.6-35B-A3B,
 Qwen3.8-27B, Muse-Glimmer-1.5-30B, Inkling-2-Mini, Ternary-Bonsai-2.5-27B —
-the mirror of Splash 1.9.0's suggested-models.tsv) and the smaller quant
+the mirror of Splash 1.9.1's suggested-models.tsv) and the smaller quant
 variants for smaller Macs. Each row states its download size and RAM
 requirement, and the catalog picks, per model, the variant that fits the
 Mac's memory.

@@ -10,7 +10,7 @@ permissions:
 # Bundled Splash standard runtime — fetched at release time, never committed
 # (Resources/splash-versions/ is git-excluded; see .git/info/exclude).
 env:
-  SPLASH_BUNDLE_VERSION: "1.8.2"
+  SPLASH_BUNDLE_VERSION: "1.9.1"
 
 jobs:
   build-and-release:
@@ -84,53 +84,42 @@ jobs:
             SplashBar-Lite.dmg
             SplashBar-Lite.dmg.sha256
           body: |
-            **Neu in 1.4.6 — Muse Glimmer im Modellkatalog, Picker-Fix, aufgeräumte Versionsauswahl**
+            **Neu in 1.4.7 — Splash 1.9.1 im Bundle, Doku-Sync**
 
-            - **Muse Glimmer 1.5 im Katalog:** Der Download-Katalog folgt
-              Splash 1.9.0 — neu dabei ist Metas multimodales
-              Muse-Glimmer-1.5-30B (Bilder + Video, 1M-Token-Kontext,
-              23 GB Download, 36 GB RAM) sowie kleinere 16-GB-Varianten für
-              Qwen4 (UD-Q2_K_XL, 29 GB) und Inkling-2-Mini (UD-Q2_K_XL,
-              11 GB). Ausgeliefert wird die Familie ab Splash 1.9.0 — den
-              Engine-Wechsel bietet die App per Auto-Update an.
-            - **Picker-Fix:** Cache-Ordner von Modellen mit Besitzznamen,
-              der „models" enthält (z. B. meta-models), fielen beim
-              Cache-Scan still heraus — ein geladenes Modell war danach
-              nicht wählbar. Der Scan entfernt jetzt nur noch das führende
-              `models--`-Präfix; Draft-Repos (auch die von meta-models)
-              werden sauber aus dem Picker gefiltert.
-            - **Versionsauswahl aufgeräumt:** Das Menü listet nur noch die
-              drei neuesten Splash-Releases plus alle installierten und
-              gebündelten Versionen — die gesamte GitHub-Historie entfällt;
-              ältere Versionen bleiben direkt von GitHub holbar. Der Eintrag
-              für eine globale Installation (PATH/Homebrew) bleibt.
-            - **Doku-Sync:** Die Einstellungs-Doku (de/en) beschreibt
-              Katalog und Versionsauswahl im neuen Zustand.
+            - **Gebündelte Standard-Runtime auf Splash 1.9.1:** Frische
+              `SplashBar.dmg`-Installationen starten direkt mit Splash
+              1.9.1 statt 1.8.2. Bestandsinstallationen bekommen 1.9.1
+              über das Auto-Update ohnehin angeboten — der Wechsel
+              bleibt eine Entscheidung im Menü.
+            - **Was Splash 1.9.1 bringt:** Muse Glimmer decodiert bis zu
+              15 % schneller (optimierte Q4_K-Kernels); schnellerer
+              Qwen4-Prefill bei weniger temporärem Speicherverbrauch;
+              weniger SSD-Lesezugriffe, wenn lange Chats mit kurzen
+              Follow-ups fortgesetzt werden; zuverlässigere KV-Cache-
+              Recovery unter Speicherdruck und geringerer Speichergipfel
+              beim Start von Vision-Modellen.
+            - **Doku-Sync:** README (de/en) und Einstellungs-Referenz
+              (de/en) nennen die gebündelte 1.9.1; CONTRIBUTING
+              entspricht dem aktuellen Repo-Zustand.
 
             ---
 
-            **What's new in 1.4.6 — Muse Glimmer in the model catalog, picker fix, tidied version selector**
+            **What's new in 1.4.7 — Splash 1.9.1 bundled, docs synced**
 
-            - **Muse Glimmer 1.5 in the catalog:** The download catalog
-              follows Splash 1.9.0 — new is Meta's multimodal
-              Muse-Glimmer-1.5-30B (images + video, 1M-token context, 23 GB
-              download, 36 GB RAM) plus smaller 16 GB variants for Qwen4
-              (UD-Q2_K_XL, 29 GB) and Inkling-2-Mini (UD-Q2_K_XL, 11 GB).
-              The family is served from Splash 1.9.0 on — the app's
-              auto-update offers the engine switch.
-            - **Picker fix:** Cache folders of models whose owner name
-              contains "models" (e.g. meta-models) silently dropped out of
-              the cache scan — a downloaded model was not selectable
-              afterwards. The scan now strips only the leading `models--`
-              prefix; draft repositories (including meta-models' own) are
-              filtered out of the picker properly.
-            - **Version selector tidied:** The menu lists only the three
-              newest Splash releases plus every installed and bundled
-              version — the full GitHub history is gone; older versions
-              stay downloadable directly from GitHub. The entry for a
-              global (PATH/Homebrew) install remains.
-            - **Docs synced:** The settings docs (de/en) describe catalog
-              and version selector in their new state.
+            - **Bundled standard runtime raised to Splash 1.9.1:** Fresh
+              `SplashBar.dmg` installs start straight onto Splash 1.9.1
+              instead of 1.8.2. Existing installs are offered 1.9.1
+              through the auto-update anyway — the switch stays a
+              decision in the menu.
+            - **What Splash 1.9.1 brings:** Muse Glimmer decodes up to
+              15 % faster (optimized Q4_K kernels); faster Qwen4 prefill
+              with lower temporary memory use; fewer SSD page reads when
+              resuming long chats with short follow-ups; more reliable
+              KV-cache recovery under memory pressure and lower peak
+              memory when starting vision models.
+            - **Docs synced:** README (de/en) and the settings reference
+              (de/en) name the bundled 1.9.1; CONTRIBUTING matches the
+              repo's current state.
 
             **Install:** open the DMG and drag **SplashBar** into
             **Applications**. Unsure which variant? Take the standard
@@ -141,6 +130,7 @@ jobs:
             first time. Right-click the app in Applications → **Open** →
             confirm once; from then on it starts normally.
 
-            Requires **macOS 26.4+**. The standard Splash 1.8.2 runtime is
-            bundled — no separate Splash installation needed. Additional
-            versions stay optional downloads in the app's version menu.
+            Requires **macOS 26.4+**. The standard Splash 1.9.1 runtime
+            is bundled — no separate Splash installation needed.
+            Additional versions stay optional downloads in the app's
+            version menu.
