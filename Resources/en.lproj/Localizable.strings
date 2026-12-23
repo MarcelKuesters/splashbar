@@ -291,3 +291,17 @@ Then activate the automatic snapshots again — the self-test runs once more aut
 "update.alert.cleanup" = "Delete version %1$@ after the switch";
 "update.notify.title" = "Splash %1$@ downloaded";
 "update.notify.body" = "Ready to switch — see the SplashBar menu.";
+"menu.backup.path" = "Reset folder or app …";
+"restore.path.title" = "Reset folder or app";
+"restore.path.pick.snapshot" = "Which snapshot should be restored from?";
+"restore.path.next" = "Next";
+"restore.path.pick" = "Which folder or app do you want to reset?";
+"restore.path.confirm" = "%1$@ will be reset to the state of the snapshot from %2$@. The current state is moved to quarantine first — not deleted. Hermes and Splash keep running unless the folder belongs to their state.";
+"restore.path.size" = "Size in snapshot: %@ · Free on volume: %@";
+"restore.path.reset" = "Reset";
+"restore.path.progress" = "Resetting …";
+"restore.path.done" = "%@ was reset.";
+"restore.path.error" = "Reset failed: %@. Details in the backup log.";
+"restore.path.error.title" = "Reset not possible";
+"restore.path.error.invalid" = "This path cannot be reset — system paths and external volumes are excluded.";
+"restore.path.error.space" = "Not enough free space: %1$@ needed, %2$@ free.";

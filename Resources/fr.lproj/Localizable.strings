@@ -287,3 +287,17 @@ Ensuite, réactivez les instantanés automatiques — l’auto-test sera relanc�
 "update.alert.cleanup" = "Supprimer la version %1$@ après le changement";
 "update.notify.title" = "Splash %1$@ téléchargé";
 "update.notify.body" = "Prêt à changer — voir le menu SplashBar.";
+"menu.backup.path" = "Réinitialiser un dossier ou une app …";
+"restore.path.title" = "Réinitialiser un dossier ou une app";
+"restore.path.pick.snapshot" = "Depuis quel instantané réinitialiser ?";
+"restore.path.next" = "Suivant";
+"restore.path.pick" = "Quel dossier ou quelle app réinitialiser ?";
+"restore.path.confirm" = "%1$@ sera réinitialisé à l'état de l'instantané du %2$@. L'état actuel est d'abord déplacé en quarantaine — pas supprimé. Hermes et Splash continuent de fonctionner, sauf si le dossier appartient à leur état.";
+"restore.path.size" = "Taille dans l'instantané : %@ · Libre sur le volume : %@";
+"restore.path.reset" = "Réinitialiser";
+"restore.path.progress" = "Réinitialisation …";
+"restore.path.done" = "%@ a été réinitialisé.";
+"restore.path.error" = "Échec de la réinitialisation : %@. Détails dans le journal de sauvegarde.";
+"restore.path.error.title" = "Réinitialisation impossible";
+"restore.path.error.invalid" = "Ce chemin ne peut pas être réinitialisé — les chemins système et les volumes externes sont exclus.";
+"restore.path.error.space" = "Pas assez d'espace libre : %1$@ nécessaires, %2$@ libres.";

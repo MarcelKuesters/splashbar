@@ -212,6 +212,15 @@ Sekunden.
   (Gateway `running`, Splash-Server antwortet) bestanden hat. Der
   gleichnamige Menüeintrag (letzter Eintrag im Backup-Untermenü) stellt
   genau diesen Zustand wieder her.
+- **Ordner oder App zurücksetzen …:** Stellt einen einzelnen Ordner oder
+  eine App aus einem Snapshot wieder her — Snapshot wählen, dann im
+  Datei-Dialog den Ordner/die App auf dem live System auswählen (Pfade
+  mappen 1:1 in den Snapshot). Die Rückfrage zeigt Größe im Snapshot und
+  freien Speicher; der aktuelle Stand geht in die Quarantäne
+  (`path-restore-<zeitstempel>` — nie gelöscht). Services werden nur
+  gestoppt, wenn der Pfad einen geschützten Zustand berührt. Systempfade
+  und externe Volumes sind ausgeschlossen. Headless:
+  `--restore-path <pfad>`.
 - **Restore-Ablauf (zweiphasig):** Phase 1 kopiert aus dem gemounteten
   Snapshot in ein Staging-Verzeichnis, während das System weiterläuft
   (kein Race mit Live-Schreibern wie der Hermes-Desktop-App). Phase 2:
@@ -239,7 +248,8 @@ Sekunden.
   und Health-Check. Der Weg für den schlimmsten Fall: neue Platte, neuer
   Mac, keine Snapshots mehr.
 - **Headless-CLI:** `SplashBar --status | --self-test | --snapshot |
-  --restore-dry | --check-update` (siehe README, „Hermes-Backup & Wiederherstellung“).
+  --restore-dry | --restore-path <pfad> | --check-update` (siehe README,
+  „Hermes-Backup & Wiederherstellung“).
 
 Ein Time-Machine- oder sonstiges externes Platten-Backup von `~/` bleibt
 als dritte, vom Mac unabhängige Ebene sinnvoll — die Snapshots selbst

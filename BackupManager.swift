@@ -842,6 +842,210 @@ final class BackupManager {
         return .ok(detail)
     }
 
+    // MARK: path restore (single folder or app)
+
+    /// Normalizes a user-picked path for a path restore and rejects paths a
+    /// snapshot restore must not touch. Accepts both the live form
+    /// ("/Applications/Foo.app") and the explicit Data-volume form
+    /// ("/System/Volumes/Data/Applications/Foo.app") and returns the
+    /// Data-volume-absolute form ("/Applications/Foo.app"). Returns nil for
+    /// the volume root, the firmlink stub areas ("/System", "/Volumes",
+    /// the swap dir) — those are either not on the Data volume or must not
+    /// be reset from a data snapshot.
+    static func normalizedRestorePath(_ raw: String) -> String? {
+        var p = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !p.isEmpty else { return nil }
+        let dataPrefix = "/System/Volumes/Data"
+        if p == dataPrefix { return nil }
+        if p.hasPrefix(dataPrefix + "/") {
+            p = String(p.dropFirst(dataPrefix.count))
+        }
+        p = (p as NSString).standardizingPath
+        guard p.hasPrefix("/") else { return nil }
+        if p == "/" { return nil }
+        for refused in ["/System", "/Volumes", "/private/var/vm", "/cores"]
+        where p == refused || p.hasPrefix(refused + "/") { return nil }
+        return p
+    }
+
+    /// Size of a path inside a mounted snapshot, in bytes (`du -sk`).
+    func snapshotPathSize(mountPoint: String, absolutePath: String) -> Int64? {
+        let result = runCommand("/usr/bin/du", ["-sk", mountPoint + absolutePath])
+        guard result.status == 0 else { return nil }
+        // du prints "<KB>\t<path>" — the first token is the size.
+        guard let first = result.output.split(
+                whereSeparator: { $0 == "\t" || $0 == " " || $0 == "\n" }).first,
+              let kb = Int64(first) else { return nil }
+        return kb * 1024
+    }
+
+    /// Free bytes on the Data volume (for the "is there room?" check).
+    func freeSpaceOnDataVolume() -> Int64? {
+        var fs = statfs()
+        guard statfs("/System/Volumes/Data", &fs) == 0 else { return nil }
+        return Int64(fs.f_bavail) * Int64(fs.f_bsize)
+    }
+
+    /// Restores ONE folder or app from a snapshot — the "Ordner oder App
+    /// zurücksetzen …" feature (design 23.12., Marcel). `livePath` is a
+    /// Data-volume-absolute path (e.g. "/Applications/Foo.app"); the same
+    /// path exists inside the mounted snapshot, so the mapping is 1:1.
+    /// Services are only stopped (and health-checked) when the path touches
+    /// a protected path; otherwise the quarantine + rename swap runs while
+    /// everything keeps running. A path that does not exist live yet is
+    /// simply copied in (no quarantine step).
+    func restorePath(from entry: SnapshotEntry,
+                     at livePath: String,
+                     dryRun: Bool = false,
+                     progress: @escaping (String) -> Void,
+                     completion: @escaping (BackupOutcome) -> Void) {
+        guard !isBusy else {
+            completion(.fail("busy"))
+            return
+        }
+        isBusy = true
+        queue.async { [weak self] in
+            guard let self else { return }
+            defer { self.isBusy = false }
+            let result = self.performPathRestore(entry: entry, livePath: livePath,
+                                                 dryRun: dryRun, progress: progress)
+            self.saveState()
+            DispatchQueue.main.async {
+                completion(result)
+            }
+        }
+    }
+
+    private func performPathRestore(entry: SnapshotEntry,
+                                    livePath: String,
+                                    dryRun: Bool,
+                                    progress: (String) -> Void) -> BackupOutcome {
+        // Mount first, while everything still runs — a mount failure must
+        // not take anything down.
+        guard let mountPoint = mountSnapshot(entry.name) else {
+            appendLog("path restore \(dryRun ? "dry-run " : "")FAILED: mount")
+            return .fail(lastMountDenied ? "mount_denied" : "mount")
+        }
+        defer { unmountSnapshot() }
+
+        let source = mountPoint + livePath
+        guard FileManager.default.fileExists(atPath: source) else {
+            appendLog("path restore \(dryRun ? "dry-run " : "")FAILED: not in snapshot: \(livePath)")
+            return .fail("not_in_snapshot")
+        }
+        var isDir: ObjCBool = false
+        FileManager.default.fileExists(atPath: source, isDirectory: &isDir)
+
+        let stamp = Int(Date().timeIntervalSince1970)
+        let workDir = dryRun
+            ? FileManager.default.temporaryDirectory
+                .appendingPathComponent("splashbar-path-restore-\(stamp)")
+            : quarantineRoot.appendingPathComponent("path-restore-\(stamp)")
+        let staging = workDir.appendingPathComponent("staging")
+        let payload = staging.appendingPathComponent("payload")
+        do {
+            try FileManager.default.createDirectory(
+                at: payload, withIntermediateDirectories: true)
+        } catch {
+            return .fail("work dir: \(error.localizedDescription)")
+        }
+
+        // Phase 1: stage from the read-only snapshot while the system keeps
+        // running (same rationale as the full restore: no race with live
+        // writers). A directory is copied by its contents; a single file is
+        // copied under its own name.
+        progress("copy:\(livePath)")
+        let rsyncSource = isDir.boolValue ? source + "/" : source
+        let result = runCommand("/usr/bin/rsync",
+                                ["-a"] + socketExcludes(in: source)
+                                + [rsyncSource, payload.path + "/"])
+        guard result.status == 0 else {
+            try? FileManager.default.removeItem(at: workDir)
+            return .fail("rsync: \(result.output.trimmingCharacters(in: .whitespacesAndNewlines))")
+        }
+
+        if dryRun {
+            try? FileManager.default.removeItem(at: workDir)
+            appendLog("path restore dry-run OK: \(entry.name) path=\(livePath)")
+            return .ok(livePath)
+        }
+
+        // Phase 2: swap. The live path is moved aside (quarantine, never
+        // deleted) and the staged copy is renamed in. Services are only
+        // stopped when the path touches a protected path — for an app
+        // bundle or a Homebrew directory everything keeps running.
+        let touchesProtected = protectedPaths().contains { p in
+            livePath == p.absolute || livePath.hasPrefix(p.absolute + "/")
+        }
+        if touchesProtected {
+            progress("stop")
+            appendLog("path restore: stopping services (\(livePath) touches protected state)")
+            stopServices()
+        }
+
+        let aside = workDir.appendingPathComponent("aside")
+        let liveExisted = FileManager.default.fileExists(atPath: livePath)
+        if liveExisted {
+            do {
+                try FileManager.default.moveItem(atPath: livePath, toPath: aside.path)
+                appendLog("path restore quarantine: \(livePath) -> \(aside.path)")
+            } catch {
+                if touchesProtected { startServices() }
+                try? FileManager.default.removeItem(at: workDir)
+                return .fail("quarantine: \(error.localizedDescription)")
+            }
+        }
+        do {
+            // A running app can recreate the path between quarantine and
+            // swap (the full restore hit this with ~/.splashbar) — remove a
+            // fresh copy so the staged payload can move in.
+            if liveExisted {
+                try? FileManager.default.removeItem(atPath: livePath)
+            }
+            if isDir.boolValue {
+                try FileManager.default.moveItem(atPath: payload.path, toPath: livePath)
+            } else {
+                let fileName = (livePath as NSString).lastPathComponent
+                try FileManager.default.moveItem(
+                    atPath: payload.appendingPathComponent(fileName).path, toPath: livePath)
+            }
+            appendLog("path restore swapped: \(livePath)")
+        } catch {
+            // Roll this path back from the quarantine.
+            try? FileManager.default.removeItem(atPath: livePath)
+            if liveExisted, FileManager.default.fileExists(atPath: aside.path) {
+                do {
+                    try FileManager.default.moveItem(atPath: aside.path, toPath: livePath)
+                    appendLog("path restore rollback: \(livePath)")
+                } catch {
+                    appendLog("path restore rollback FAILED: \(livePath): \(error.localizedDescription)")
+                }
+            }
+            if touchesProtected { startServices() }
+            try? FileManager.default.removeItem(at: workDir)
+            return .fail("swap: \(error.localizedDescription)")
+        }
+        try? FileManager.default.removeItem(at: staging)
+
+        pruneQuarantine()
+        if touchesProtected {
+            progress("start")
+            appendLog("path restore: starting services")
+            startServices()
+            var healthy = healthCheck()
+            for _ in 0..<20 where !(healthy.gateway && healthy.splash) {
+                Thread.sleep(forTimeInterval: 3)
+                healthy = healthCheck()
+            }
+            guard healthy.gateway || healthy.splash else {
+                appendLog("path restore: health check failed")
+                return .fail("health")
+            }
+        }
+        appendLog("path restore OK: \(entry.name) path=\(livePath)")
+        return .ok(livePath)
+    }
+
     /// Restores a state from a TAR archive exported by `export(…)` (the
     /// "Zustand sichern …" feature). The archive is verified, extracted into
     /// a staging dir while the system keeps running, then the same Phase-2

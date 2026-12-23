@@ -197,6 +197,13 @@ worst case.
 - **Last known good:** the anchor that last passed the health checks
   (gateway `running`, Splash server answering). The menu entry of the same
   name (last item in the Backup submenu) restores exactly that state.
+- **Reset folder or app …:** restores a single folder or app from a
+  snapshot — pick the snapshot, then the folder/app on the live system in
+  a file dialog (paths map 1:1 into the snapshot). The confirmation shows
+  the size in the snapshot and the free space; the current state goes to
+  the quarantine (`path-restore-<timestamp>` — never deleted). Services
+  are only stopped when the path touches a protected path. System paths
+  and external volumes are excluded. Headless: `--restore-path <path>`.
 - **Restore flow (two-phase):** phase 1 copies from the mounted snapshot
   into a staging directory while the system keeps running (no race with
   live writers like the Hermes desktop app). Phase 2: stop services →
@@ -219,7 +226,8 @@ worst case.
   quarantine (`import-<timestamp>`), rollback and health check. The
   worst-case path: new disk, new Mac, no snapshots left.
 - **Headless CLI:** `SplashBar --status | --self-test | --snapshot |
-  --restore-dry | --check-update` (see README, "Hermes backup & restore").
+  --restore-dry | --restore-path <path> | --check-update` (see README,
+  "Hermes backup & restore").
 
 A Time Machine or other disk backup of `~/` remains a sensible third,
 Mac-independent level — the snapshots here live on the data volume.

@@ -291,3 +291,17 @@ Danach die Autosnapshots erneut aktivieren — der Selbsttest läuft dann automa
 "update.alert.cleanup" = "Version %1$@ nach dem Wechsel löschen";
 "update.notify.title" = "Splash %1$@ heruntergeladen";
 "update.notify.body" = "Bereit zum Wechseln — Eintrag im SplashBar-Menü.";
+"menu.backup.path" = "Ordner oder App zurücksetzen …";
+"restore.path.title" = "Ordner oder App zurücksetzen";
+"restore.path.pick.snapshot" = "Aus welchem Snapshot soll zurückgesetzt werden?";
+"restore.path.next" = "Weiter";
+"restore.path.pick" = "Welchen Ordner oder welche App möchtest du zurücksetzen?";
+"restore.path.confirm" = "%1$@ wird auf den Zustand des Snapshots vom %2$@ zurückgesetzt. Der aktuelle Stand wird vorher in die Quarantäne verschoben — nicht gelöscht. Hermes und Splash laufen weiter, es sei denn, der Ordner gehört zu ihrem Zustand.";
+"restore.path.size" = "Größe im Snapshot: %@ · Frei auf dem Volume: %@";
+"restore.path.reset" = "Zurücksetzen";
+"restore.path.progress" = "Setze zurück …";
+"restore.path.done" = "%@ wurde zurückgesetzt.";
+"restore.path.error" = "Zurücksetzen fehlgeschlagen: %@. Details im Backup-Log.";
+"restore.path.error.title" = "Zurücksetzen nicht möglich";
+"restore.path.error.invalid" = "Dieser Pfad kann nicht zurückgesetzt werden — Systempfade und externe Volumes sind ausgeschlossen.";
+"restore.path.error.space" = "Nicht genug freier Speicher: benötigt werden %1$@, frei sind %2$@.";

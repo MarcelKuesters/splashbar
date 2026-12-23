@@ -283,6 +283,16 @@ anzeigen"):
   `~/.splashbar-quarantine/restore-<zeitstempel>` aufbewahrt; die 3
   jüngsten bleiben erhalten) und schiebt das Staging per Rename ein, dann
   Start und Health-Check. Downtime: Sekunden statt Minuten.
+- **Ordner oder App zurücksetzen …** — stellt einen einzelnen Ordner oder
+  eine App aus einem Snapshot wieder her (das Gegenstück zum Testen
+  fremder Software): Snapshot wählen, dann im Datei-Dialog den Ordner oder
+  die App auf deinem normalen System auswählen — die Pfade werden 1:1 in
+  den gemounteten Snapshot gemappt, du navigierst also ganz normal durch
+  dein System. Die Rückfrage zeigt vorher Größe im Snapshot und freien
+  Speicher; der aktuelle Stand geht in die Quarantäne (nie gelöscht).
+  Hermes und Splash laufen weiter, außer der Ordner gehört zu ihrem
+  Zustand — dann stoppt der Restore nur für den Tausch kurz die Services.
+  Systempfade und externe Volumes sind ausgeschlossen.
 - **Snapshots …** — listet alle verfügbaren Snapshots mit Zeitangabe;
   du kannst jeden beliebigen davon wiederherstellen.
 - **Jetzt sichern** — legt sofort einen Snapshot an (und setzt den

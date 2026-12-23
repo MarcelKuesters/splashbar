@@ -287,3 +287,17 @@
 "update.alert.cleanup" = "Удалить версию %1$@ после переключения";
 "update.notify.title" = "Splash %1$@ загружен";
 "update.notify.body" = "Готово к переключению — см. меню SplashBar.";
+"menu.backup.path" = "Сбросить папку или приложение …";
+"restore.path.title" = "Сбросить папку или приложение";
+"restore.path.pick.snapshot" = "Из какого снимка выполнить сброс?";
+"restore.path.next" = "Далее";
+"restore.path.pick" = "Какую папку или приложение нужно сбросить?";
+"restore.path.confirm" = "%1$@ будет сброшен к состоянию снимка от %2$@. Текущее состояние сначала перемещается в карантин — не удаляется. Hermes и Splash продолжают работать, если папка не относится к их состоянию.";
+"restore.path.size" = "Размер в снимке: %@ · Свободно на томе: %@";
+"restore.path.reset" = "Сбросить";
+"restore.path.progress" = "Сброс …";
+"restore.path.done" = "%@ сброшено.";
+"restore.path.error" = "Сбой сброса: %@. Подробности в журнале резервного копирования.";
+"restore.path.error.title" = "Сброс невозможен";
+"restore.path.error.invalid" = "Этот путь нельзя сбросить — системные пути и внешние тома исключены.";
+"restore.path.error.space" = "Недостаточно свободного места: нужно %1$@, свободно %2$@.";

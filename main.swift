@@ -1284,6 +1284,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         backupMenu.addItem(backupLogItem)
         backupMenu.addItem(.separator())
         backupKnownGoodItem = add(backupMenu, tr("menu.backup.knowngood"), #selector(restoreKnownGood))
+        // "Ordner oder App zurücksetzen …" (design 23.12., Marcel): a
+        // SEPARATE tool next to the full restore — the user picks any
+        // folder or app on the live system and resets it from a snapshot.
+        // The full restore above stays untouched (protected paths only).
+        backupMenu.addItem(.separator())
+        _ = add(backupMenu, tr("menu.backup.path"), #selector(restorePathFlow))
         backupItem.submenu = backupMenu
         menu.addItem(.separator())
         menu.addItem(backupItem)
@@ -3444,6 +3450,125 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         runRestore(entry)
     }
 
+    /// "Ordner oder App zurücksetzen …" — restores a single folder or app
+    /// from a snapshot (design 23.12., Marcel). Three steps: pick the
+    /// snapshot, pick the folder/app on the LIVE system (the path maps 1:1
+    /// into the mounted snapshot), confirm with size + free-space info.
+    /// Services are only stopped when the path touches protected state.
+    @objc func restorePathFlow() {
+        let entries = BackupManager.shared.listSnapshots()
+        guard !entries.isEmpty else {
+            let alert = NSAlert()
+            alert.messageText = tr("snapshot.error.none")
+            alert.informativeText = tr("snapshot.error.none.detail")
+            runClosableAlert(alert)
+            return
+        }
+        // Step 1: snapshot choice (same popup pattern as snapshotList()).
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd HH:mm"
+        let popup = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 0, height: 0), pullsDown: false)
+        popup.addItems(withTitles: entries.map { formatter.string(from: $0.date) })
+        let accessory = NSView(frame: NSRect(x: 0, y: 0, width: 440, height: 40))
+        let label = NSTextField(labelWithString: tr("restore.field"))
+        label.frame = NSRect(x: 0, y: 8, width: 150, height: 24)
+        popup.frame = NSRect(x: 155, y: 8, width: 275, height: 26)
+        accessory.addSubview(label)
+        accessory.addSubview(popup)
+        let pickAlert = NSAlert()
+        pickAlert.messageText = tr("restore.path.title")
+        pickAlert.informativeText = tr("restore.path.pick.snapshot")
+        pickAlert.accessoryView = accessory
+        pickAlert.addButton(withTitle: tr("restore.path.next"))
+        pickAlert.addButton(withTitle: tr("settings.cancel"))
+        guard runClosableAlert(pickAlert) == .alertFirstButtonReturn else { return }
+        let index = popup.indexOfSelectedItem
+        guard index >= 0, index < entries.count else { return }
+        let entry = entries[index]
+
+        // Step 2: folder/app choice on the live system — the user browses
+        // their normal folders; the snapshot is just the source. cmd-shift-G
+        // in the standard dialog gives the advanced users a path field.
+        let dialog = NSOpenPanel()
+        dialog.title = tr("restore.path.title")
+        dialog.message = tr("restore.path.pick")
+        dialog.canChooseFiles = true
+        dialog.canChooseDirectories = true
+        dialog.allowsMultipleSelection = false
+        guard dialog.runModal() == .OK, let url = dialog.url else { return }
+        guard let livePath = BackupManager.normalizedRestorePath(url.path) else {
+            let alert = NSAlert()
+            alert.messageText = tr("restore.path.error.title")
+            alert.informativeText = tr("restore.path.error.invalid")
+            runClosableAlert(alert)
+            return
+        }
+
+        // Step 3: size estimate from the snapshot + free space, then the
+        // safety confirmation. A failed estimate mount (e.g. missing Full
+        // Disk Access) just skips the size line — the restore itself shows
+        // the proper mount error.
+        var sizeBytes: Int64?
+        if let mountPoint = BackupManager.shared.mountSnapshot(entry.name) {
+            sizeBytes = BackupManager.shared.snapshotPathSize(mountPoint: mountPoint,
+                                                              absolutePath: livePath)
+            BackupManager.shared.unmountSnapshot()
+        }
+        let byteFormatter = ByteCountFormatter()
+        byteFormatter.allowedUnits = [.useGB, .useMB, .useKB]
+        byteFormatter.countStyle = .file
+        let freeBytes = BackupManager.shared.freeSpaceOnDataVolume()
+        if let sizeBytes, let freeBytes, sizeBytes > freeBytes {
+            let alert = NSAlert()
+            alert.messageText = tr("restore.path.error.title")
+            alert.informativeText = tr("restore.path.error.space",
+                                       byteFormatter.string(fromByteCount: sizeBytes),
+                                       byteFormatter.string(fromByteCount: freeBytes))
+            runClosableAlert(alert)
+            return
+        }
+        var info = tr("restore.path.confirm", livePath, formatter.string(from: entry.date))
+        if let sizeBytes, let freeBytes {
+            info += "\n\n" + tr("restore.path.size",
+                                byteFormatter.string(fromByteCount: sizeBytes),
+                                byteFormatter.string(fromByteCount: freeBytes))
+        }
+        let confirm = NSAlert()
+        confirm.messageText = tr("restore.path.title")
+        confirm.informativeText = info
+        confirm.addButton(withTitle: tr("restore.path.reset"))
+        confirm.addButton(withTitle: tr("settings.cancel"))
+        guard runClosableAlert(confirm) == .alertFirstButtonReturn else { return }
+
+        setBackupRunning(true)
+        showBackupProgress(tr("restore.path.progress"), totalBytes: nil, destination: nil)
+        BackupManager.shared.restorePath(from: entry, at: livePath) { [weak self] step in
+            guard let self else { return }
+            DispatchQueue.main.async {
+                self.updateRestoreProgressText(step)
+            }
+        } completion: { [weak self] result in
+            guard let self else { return }
+            self.setBackupRunning(false)
+            self.finishBackupProgressUI()
+            if result.ok {
+                self.backupProgressText?.stringValue = tr("restore.path.done", livePath)
+            } else if result.detail.contains("mount") {
+                // The full step-by-step guidance does not fit the progress
+                // window's label — show it as a real dialog instead.
+                self.backupProgressText?.stringValue = tr("restore.error.mount.detail")
+                let alert = NSAlert()
+                alert.messageText = tr("restore.error.mount.title")
+                alert.informativeText = tr("restore.error.mount")
+                self.runClosableAlert(alert)
+            } else {
+                self.backupProgressText?.stringValue = tr("restore.path.error", result.detail)
+            }
+            self.backupCancelButton?.isHidden = true
+            self.backupCloseButton?.isHidden = false
+        }
+    }
+
     /// Creates a snapshot right now (manual trigger).
     @objc func backupNow() {
         setBackupRunning(true)
@@ -4379,6 +4504,10 @@ let app = NSApplication.shared
 //                                  restarts, health-checks (run from a shell
 //                                  OUTSIDE the gateway — the gateway stops
 //                                  mid-restore and comes back after)
+//   splashbar-cli --restore-path <path>
+//                                  restore ONE folder/app from the anchor
+//                                  (or newest snapshot); services only stop
+//                                  when the path touches protected state
 //   splashbar-cli --bundle-test    functional check of the bundled standard:
 //                                  resolves the executable the way the app
 //                                  does, verifies wrapper + markers and runs
@@ -4417,6 +4546,7 @@ if CommandLine.arguments.contains("--self-test") ||
    CommandLine.arguments.contains("--status") ||
    CommandLine.arguments.contains("--restore") ||
    CommandLine.arguments.contains("--restore-dry") ||
+   CommandLine.arguments.contains("--restore-path") ||
    CommandLine.arguments.contains("--export-state") ||
    CommandLine.arguments.contains("--bundle-test") {
     let manager = BackupManager.shared
@@ -4490,6 +4620,42 @@ if CommandLine.arguments.contains("--self-test") ||
             }
         } else {
             print("RESTORE_DRY_NO_SNAPSHOT")
+        }
+    } else if CommandLine.arguments.contains("--restore-path") {
+        // Restore ONE folder/app from the anchor (or the newest snapshot):
+        //   splashbar-cli --restore-path <path>
+        // Safe to run from any shell: services are only stopped when the
+        // path touches protected state (a plain app/Homebrew folder does
+        // not).
+        guard let idx = CommandLine.arguments.firstIndex(of: "--restore-path"),
+              idx + 1 < CommandLine.arguments.count else {
+            print("RESTORE_PATH_USAGE: --restore-path <path>")
+            exit(1)
+        }
+        guard let livePath = BackupManager.normalizedRestorePath(CommandLine.arguments[idx + 1]) else {
+            print("RESTORE_PATH_INVALID \(CommandLine.arguments[idx + 1])")
+            exit(1)
+        }
+        guard let entry = manager.lastKnownGoodEntry ?? manager.listSnapshots().first else {
+            print("RESTORE_PATH_NO_SNAPSHOT")
+            exit(1)
+        }
+        var outcome: BackupOutcome?
+        manager.restorePath(from: entry, at: livePath, progress: { line in
+            print("restore-path: \(line)")
+        }) {
+            outcome = $0
+        }
+        let deadline = Date().addingTimeInterval(1800)
+        while outcome == nil && Date() < deadline {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+        }
+        if let outcome {
+            print(outcome.ok
+                  ? "RESTORE_PATH_OK [\(entry.name)] \(livePath)"
+                  : "RESTORE_PATH_FAILED \(outcome.detail)")
+        } else {
+            print("RESTORE_PATH_TIMEOUT")
         }
     } else if CommandLine.arguments.contains("--export-state") {
         // Emergency export of the protected state (no model cache) — the

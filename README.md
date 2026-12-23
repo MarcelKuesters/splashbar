@@ -271,6 +271,16 @@ log”):
   are kept) and swaps the staged copy in with plain renames, then
   restarts the services and verifies health. Downtime: seconds, not
   minutes.
+- **Reset folder or app …** — restores a single folder or app from a
+  snapshot (the counterpart for testing third-party software): pick the
+  snapshot, then pick the folder or app in a file dialog on your normal
+  system — the paths map 1:1 into the mounted snapshot, so you just
+  browse your usual folders. The confirmation shows the size in the
+  snapshot and the free space first; the current state goes to the
+  quarantine (never deleted). Hermes and Splash keep running unless the
+  folder belongs to their state — then the restore only stops the
+  services briefly for the swap. System paths and external volumes are
+  excluded.
 - **Snapshots …** — lists every available snapshot with its age; you can
   restore any of them.
 - **Back up now** — takes a snapshot immediately (and sets the "last known
