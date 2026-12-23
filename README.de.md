@@ -292,7 +292,10 @@ anzeigen"):
   Speicher; der aktuelle Stand geht in die Quarantäne (nie gelöscht).
   Hermes und Splash laufen weiter, außer der Ordner gehört zu ihrem
   Zustand — dann stoppt der Restore nur für den Tausch kurz die Services.
-  Systempfade und externe Volumes sind ausgeschlossen.
+  Systempfade und externe Volumes sind ausgeschlossen. MacOS-geschützte
+  Ordner (Schreibtisch, Dokumente, Downloads) lassen sich nicht
+  verschieben — dort ersetzt der Reset den Inhalt im Platz (der alte
+  Inhalt geht vorher in die Quarantäne).
 - **Snapshots …** — listet alle verfügbaren Snapshots mit Zeitangabe;
   du kannst jeden beliebigen davon wiederherstellen.
 - **Jetzt sichern** — legt sofort einen Snapshot an (und setzt den

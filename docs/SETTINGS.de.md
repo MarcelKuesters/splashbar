@@ -219,8 +219,10 @@ Sekunden.
   freien Speicher; der aktuelle Stand geht in die Quarantäne
   (`path-restore-<zeitstempel>` — nie gelöscht). Services werden nur
   gestoppt, wenn der Pfad einen geschützten Zustand berührt. Systempfade
-  und externe Volumes sind ausgeschlossen. Headless:
-  `--restore-path <pfad>`.
+  und externe Volumes sind ausgeschlossen. MacOS-geschützte Ordner
+  (Schreibtisch/Dokumente/Downloads, „deny delete"-ACL): Reset im Platz
+  statt Verschieben — der alte Inhalt geht vorher in die Quarantäne.
+  Headless: `--restore-path <pfad>`.
 - **Restore-Ablauf (zweiphasig):** Phase 1 kopiert aus dem gemounteten
   Snapshot in ein Staging-Verzeichnis, während das System weiterläuft
   (kein Race mit Live-Schreibern wie der Hermes-Desktop-App). Phase 2:

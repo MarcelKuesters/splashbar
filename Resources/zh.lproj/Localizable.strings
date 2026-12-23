@@ -301,3 +301,5 @@
 "restore.path.error.title" = "无法重置";
 "restore.path.error.invalid" = "此路径无法重置（系统路径和外部卷除外）。";
 "restore.path.error.space" = "可用空间不足：需要 %1$@，可用 %2$@。";
+"restore.path.protected.note" = "此文件夹受 macOS 保护，无法移动。因此重置会就地替换内容——文件夹本身保留。旧内容会先保存到隔离区。";
+"restore.step.quarantine" = "正在保存当前内容 …";

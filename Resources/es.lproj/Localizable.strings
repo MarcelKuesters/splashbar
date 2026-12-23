@@ -301,3 +301,5 @@ Después, activa de nuevo las instantáneas automáticas — la auto-prueba se e
 "restore.path.error.title" = "No se puede restablecer";
 "restore.path.error.invalid" = "Esta ruta no se puede restablecer — las rutas del sistema y los volúmenes externos están excluidos.";
 "restore.path.error.space" = "Espacio libre insuficiente: se necesitan %1$@, hay %2$@ libres.";
+"restore.path.protected.note" = "Esta carpeta está protegida por macOS y no se puede mover. El restablecimiento sustituye por tanto el contenido en el sitio — la carpeta en sí se conserva. El contenido anterior se guarda primero en cuarentena.";
+"restore.step.quarantine" = "Guardando el contenido actual …";

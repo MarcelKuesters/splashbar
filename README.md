@@ -280,7 +280,9 @@ log”):
   quarantine (never deleted). Hermes and Splash keep running unless the
   folder belongs to their state — then the restore only stops the
   services briefly for the swap. System paths and external volumes are
-  excluded.
+  excluded. Protected macOS folders (Desktop, Documents, Downloads)
+  cannot be moved — there the reset replaces the content in place (the
+  old content goes to the quarantine first).
 - **Snapshots …** — lists every available snapshot with its age; you can
   restore any of them.
 - **Back up now** — takes a snapshot immediately (and sets the "last known

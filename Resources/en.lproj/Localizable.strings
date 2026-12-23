@@ -305,3 +305,5 @@ Then activate the automatic snapshots again — the self-test runs once more aut
 "restore.path.error.title" = "Reset not possible";
 "restore.path.error.invalid" = "This path cannot be reset — system paths and external volumes are excluded.";
 "restore.path.error.space" = "Not enough free space: %1$@ needed, %2$@ free.";
+"restore.path.protected.note" = "This folder is protected by macOS and cannot be moved. The reset therefore replaces the content in place — the folder itself stays. The old content is saved to quarantine first.";
+"restore.step.quarantine" = "Saving the current content …";

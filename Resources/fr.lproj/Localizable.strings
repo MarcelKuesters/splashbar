@@ -301,3 +301,5 @@ Ensuite, réactivez les instantanés automatiques — l’auto-test sera relanc�
 "restore.path.error.title" = "Réinitialisation impossible";
 "restore.path.error.invalid" = "Ce chemin ne peut pas être réinitialisé — les chemins système et les volumes externes sont exclus.";
 "restore.path.error.space" = "Pas assez d'espace libre : %1$@ nécessaires, %2$@ libres.";
+"restore.path.protected.note" = "Ce dossier est protégé par macOS et ne peut pas être déplacé. La réinitialisation remplace donc le contenu sur place — le dossier lui-même est conservé. L’ancien contenu est d’abord enregistré en quarantaine.";
+"restore.step.quarantine" = "Enregistrement du contenu actuel …";

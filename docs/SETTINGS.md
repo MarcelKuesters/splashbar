@@ -203,7 +203,10 @@ worst case.
   the size in the snapshot and the free space; the current state goes to
   the quarantine (`path-restore-<timestamp>` — never deleted). Services
   are only stopped when the path touches a protected path. System paths
-  and external volumes are excluded. Headless: `--restore-path <path>`.
+  and external volumes are excluded. Protected macOS folders
+  (Desktop/Documents/Downloads, "deny delete" ACL): in-place reset
+  instead of move — the old content goes to the quarantine first.
+  Headless: `--restore-path <path>`.
 - **Restore flow (two-phase):** phase 1 copies from the mounted snapshot
   into a staging directory while the system keeps running (no race with
   live writers like the Hermes desktop app). Phase 2: stop services →

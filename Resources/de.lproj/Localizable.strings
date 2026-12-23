@@ -305,3 +305,5 @@ Danach die Autosnapshots erneut aktivieren — der Selbsttest läuft dann automa
 "restore.path.error.title" = "Zurücksetzen nicht möglich";
 "restore.path.error.invalid" = "Dieser Pfad kann nicht zurückgesetzt werden — Systempfade und externe Volumes sind ausgeschlossen.";
 "restore.path.error.space" = "Nicht genug freier Speicher: benötigt werden %1$@, frei sind %2$@.";
+"restore.path.protected.note" = "Dieser Ordner ist durch macOS geschützt und kann nicht verschoben werden. Der Reset ersetzt deshalb den Inhalt im Platz — der Ordner selbst bleibt erhalten. Der alte Inhalt wird vorher in die Quarantäne gesichert.";
+"restore.step.quarantine" = "Sichere den aktuellen Inhalt …";

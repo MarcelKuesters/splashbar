@@ -3528,6 +3528,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return
         }
         var info = tr("restore.path.confirm", livePath, formatter.string(from: entry.date))
+        // macOS-protected folders (Desktop/Documents/Downloads) cannot be
+        // moved — the restore resets their content in place instead. Tell
+        // the user before they confirm.
+        if BackupManager.shared.isRenameBlocked(livePath) {
+            info += "\n\n" + tr("restore.path.protected.note")
+        }
         if let sizeBytes, let freeBytes {
             info += "\n\n" + tr("restore.path.size",
                                 byteFormatter.string(fromByteCount: sizeBytes),
@@ -3685,6 +3691,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             backupProgressText?.stringValue = tr("restore.step.stop")
         case "start":
             backupProgressText?.stringValue = tr("restore.step.start")
+        case "quarantine":
+            backupProgressText?.stringValue = tr("restore.step.quarantine")
         default:
             if step.hasPrefix("copy:") {
                 let labelKey = String(step.dropFirst(5))

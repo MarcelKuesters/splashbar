@@ -886,6 +886,19 @@ final class BackupManager {
         return Int64(fs.f_bavail) * Int64(fs.f_bsize)
     }
 
+    /// True when macOS protects the path with a "deny delete" ACL — the
+    /// TCC-protected standard folders (Desktop, Documents, Downloads).
+    /// Such folders cannot be renamed or moved, NOT EVEN WITH Full Disk
+    /// Access (verified live 23.12.: `mv` of an ACL-protected folder
+    /// returns "Permission denied" while content operations inside it
+    /// work). The path restore therefore resets their content in place
+    /// instead of swapping the folder.
+    func isRenameBlocked(_ path: String) -> Bool {
+        let result = runCommand("/bin/ls", ["-lde", path])
+        guard result.status == 0 else { return false }
+        return result.output.contains("deny delete")
+    }
+
     /// Restores ONE folder or app from a snapshot — the "Ordner oder App
     /// zurücksetzen …" feature (design 23.12., Marcel). `livePath` is a
     /// Data-volume-absolute path (e.g. "/Applications/Foo.app"); the same
@@ -983,47 +996,97 @@ final class BackupManager {
             stopServices()
         }
 
-        let aside = workDir.appendingPathComponent("aside")
         let liveExisted = FileManager.default.fileExists(atPath: livePath)
-        if liveExisted {
-            do {
-                try FileManager.default.moveItem(atPath: livePath, toPath: aside.path)
-                appendLog("path restore quarantine: \(livePath) -> \(aside.path)")
-            } catch {
-                if touchesProtected { startServices() }
-                try? FileManager.default.removeItem(at: workDir)
-                return .fail("quarantine: \(error.localizedDescription)")
-            }
-        }
-        do {
-            // A running app can recreate the path between quarantine and
-            // swap (the full restore hit this with ~/.splashbar) — remove a
-            // fresh copy so the staged payload can move in.
+        // macOS-protected folders (Desktop/Documents/Downloads carry a
+        // "deny delete" ACL) cannot be renamed — even Full Disk Access
+        // does not lift that (verified live 23.12.). For those the
+        // content is reset IN PLACE instead: old content first goes to
+        // the quarantine (never delete), then the staged snapshot
+        // content is rsync'd over it. The folder itself (inode, ACL,
+        // permissions) stays untouched; --delete removes files added
+        // after the snapshot.
+        let renameBlocked = isDir.boolValue && isRenameBlocked(livePath)
+
+        if renameBlocked {
+            appendLog("path restore: in-place mode (macOS-protected folder): \(livePath)")
             if liveExisted {
-                try? FileManager.default.removeItem(atPath: livePath)
-            }
-            if isDir.boolValue {
-                try FileManager.default.moveItem(atPath: payload.path, toPath: livePath)
-            } else {
-                let fileName = (livePath as NSString).lastPathComponent
-                try FileManager.default.moveItem(
-                    atPath: payload.appendingPathComponent(fileName).path, toPath: livePath)
-            }
-            appendLog("path restore swapped: \(livePath)")
-        } catch {
-            // Roll this path back from the quarantine.
-            try? FileManager.default.removeItem(atPath: livePath)
-            if liveExisted, FileManager.default.fileExists(atPath: aside.path) {
+                let quarantined = workDir.appendingPathComponent("quarantined")
                 do {
-                    try FileManager.default.moveItem(atPath: aside.path, toPath: livePath)
-                    appendLog("path restore rollback: \(livePath)")
+                    try FileManager.default.createDirectory(
+                        at: quarantined, withIntermediateDirectories: true)
                 } catch {
-                    appendLog("path restore rollback FAILED: \(livePath): \(error.localizedDescription)")
+                    appendLog("path restore FAILED: quarantine copy: \(error.localizedDescription)")
+                    if touchesProtected { startServices() }
+                    try? FileManager.default.removeItem(at: workDir)
+                    return .fail("quarantine: \(error.localizedDescription)")
+                }
+                progress("quarantine")
+                let qResult = runCommand("/usr/bin/rsync",
+                    ["-a"] + socketExcludes(in: livePath)
+                    + [livePath + "/", quarantined.path + "/"])
+                guard qResult.status == 0 else {
+                    let detail = qResult.output.trimmingCharacters(in: .whitespacesAndNewlines)
+                    appendLog("path restore FAILED: quarantine copy: \(detail)")
+                    if touchesProtected { startServices() }
+                    try? FileManager.default.removeItem(at: workDir)
+                    return .fail("quarantine: \(detail)")
+                }
+                appendLog("path restore quarantine copy: \(livePath) -> \(quarantined.path)")
+            }
+            progress("swap:\(livePath)")
+            let swapResult = runCommand("/usr/bin/rsync",
+                ["-a", "--delete", payload.path + "/", livePath + "/"])
+            guard swapResult.status == 0 else {
+                let detail = swapResult.output.trimmingCharacters(in: .whitespacesAndNewlines)
+                appendLog("path restore FAILED: in-place swap: \(detail)")
+                if touchesProtected { startServices() }
+                return .fail("swap: \(detail)")
+            }
+            appendLog("path restore swapped (in place): \(livePath)")
+        } else {
+            let aside = workDir.appendingPathComponent("aside")
+            if liveExisted {
+                do {
+                    try FileManager.default.moveItem(atPath: livePath, toPath: aside.path)
+                    appendLog("path restore quarantine: \(livePath) -> \(aside.path)")
+                } catch {
+                    appendLog("path restore FAILED: quarantine: \(error.localizedDescription)")
+                    if touchesProtected { startServices() }
+                    try? FileManager.default.removeItem(at: workDir)
+                    return .fail("quarantine: \(error.localizedDescription)")
                 }
             }
-            if touchesProtected { startServices() }
-            try? FileManager.default.removeItem(at: workDir)
-            return .fail("swap: \(error.localizedDescription)")
+            do {
+                // A running app can recreate the path between quarantine and
+                // swap (the full restore hit this with ~/.splashbar) — remove a
+                // fresh copy so the staged payload can move in.
+                if liveExisted {
+                    try? FileManager.default.removeItem(atPath: livePath)
+                }
+                if isDir.boolValue {
+                    try FileManager.default.moveItem(atPath: payload.path, toPath: livePath)
+                } else {
+                    let fileName = (livePath as NSString).lastPathComponent
+                    try FileManager.default.moveItem(
+                        atPath: payload.appendingPathComponent(fileName).path, toPath: livePath)
+                }
+                appendLog("path restore swapped: \(livePath)")
+            } catch {
+                // Roll this path back from the quarantine.
+                appendLog("path restore FAILED: swap: \(error.localizedDescription)")
+                try? FileManager.default.removeItem(atPath: livePath)
+                if liveExisted, FileManager.default.fileExists(atPath: aside.path) {
+                    do {
+                        try FileManager.default.moveItem(atPath: aside.path, toPath: livePath)
+                        appendLog("path restore rollback: \(livePath)")
+                    } catch {
+                        appendLog("path restore rollback FAILED: \(livePath): \(error.localizedDescription)")
+                    }
+                }
+                if touchesProtected { startServices() }
+                try? FileManager.default.removeItem(at: workDir)
+                return .fail("swap: \(error.localizedDescription)")
+            }
         }
         try? FileManager.default.removeItem(at: staging)
 
