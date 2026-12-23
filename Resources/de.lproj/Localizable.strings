@@ -307,3 +307,4 @@ Danach die Autosnapshots erneut aktivieren — der Selbsttest läuft dann automa
 "restore.path.error.space" = "Nicht genug freier Speicher: benötigt werden %1$@, frei sind %2$@.";
 "restore.path.protected.note" = "Dieser Ordner ist durch macOS geschützt und kann nicht verschoben werden. Der Reset ersetzt deshalb den Inhalt im Platz — der Ordner selbst bleibt erhalten. Der alte Inhalt wird vorher in die Quarantäne gesichert.";
 "restore.step.quarantine" = "Sichere den aktuellen Inhalt …";
+"restore.path.error.home" = "Der Home-Ordner kann nicht als Ganzes zurückgesetzt werden — er enthält den Quarantäne-Unterordner dieser App, ein Reset würde in sich selbst laufen. Stelle stattdessen einzelne Ordner oder Apps wieder her. Gelöschte Ordner: erst leer neu anlegen, dann genau diesen Ordner zurücksetzen.";

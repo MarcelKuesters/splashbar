@@ -3503,6 +3503,16 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             runClosableAlert(alert)
             return
         }
+        // The home folder (or any ancestor) contains the app's own
+        // quarantine — resetting it would recurse into itself. Reject
+        // early, before the size estimate and confirmation.
+        if BackupManager.shared.containsQuarantineRoot(livePath) {
+            let alert = NSAlert()
+            alert.messageText = tr("restore.path.error.title")
+            alert.informativeText = tr("restore.path.error.home")
+            runClosableAlert(alert)
+            return
+        }
 
         // Step 3: size estimate from the snapshot + free space, then the
         // safety confirmation. A failed estimate mount (e.g. missing Full

@@ -282,7 +282,9 @@ log”):
   services briefly for the swap. System paths and external volumes are
   excluded. Protected macOS folders (Desktop, Documents, Downloads)
   cannot be moved — there the reset replaces the content in place (the
-  old content goes to the quarantine first).
+  old content goes to the quarantine first). The home folder itself is
+  excluded (it contains this app's quarantine); to recover a deleted
+  folder, create it empty again first, then reset exactly that folder.
 - **Snapshots …** — lists every available snapshot with its age; you can
   restore any of them.
 - **Back up now** — takes a snapshot immediately (and sets the "last known

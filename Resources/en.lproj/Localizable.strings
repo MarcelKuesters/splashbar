@@ -307,3 +307,4 @@ Then activate the automatic snapshots again — the self-test runs once more aut
 "restore.path.error.space" = "Not enough free space: %1$@ needed, %2$@ free.";
 "restore.path.protected.note" = "This folder is protected by macOS and cannot be moved. The reset therefore replaces the content in place — the folder itself stays. The old content is saved to quarantine first.";
 "restore.step.quarantine" = "Saving the current content …";
+"restore.path.error.home" = "The home folder cannot be reset as a whole — it contains this app's quarantine subfolder, so a reset would run into itself. Restore individual folders or apps instead. Deleted folders: create them empty again first, then reset exactly that folder.";

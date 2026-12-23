@@ -222,6 +222,8 @@ Sekunden.
   und externe Volumes sind ausgeschlossen. MacOS-geschützte Ordner
   (Schreibtisch/Dokumente/Downloads, „deny delete"-ACL): Reset im Platz
   statt Verschieben — der alte Inhalt geht vorher in die Quarantäne.
+  Der Home-Ordner ist ausgeschlossen (er enthält die Quarantäne —
+  Recursion); gelöschte Ordner: erst leer anlegen, dann zurücksetzen.
   Headless: `--restore-path <pfad>`.
 - **Restore-Ablauf (zweiphasig):** Phase 1 kopiert aus dem gemounteten
   Snapshot in ein Staging-Verzeichnis, während das System weiterläuft

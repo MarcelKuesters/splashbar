@@ -899,6 +899,18 @@ final class BackupManager {
         return result.output.contains("deny delete")
     }
 
+    /// True when the path CONTAINS this app's quarantine root — i.e. the
+    /// home folder itself or any of its ancestors (/Users, /). Resetting
+    /// such a folder would copy/move a tree into its own quarantine
+    /// subdirectory (recursion into itself) and reset the app's own live
+    /// state underneath the running app. The home folder also carries the
+    /// "deny delete" ACL, so it would take the in-place branch and hit
+    /// exactly that recursion. Rejected with a clear hint instead.
+    func containsQuarantineRoot(_ path: String) -> Bool {
+        let q = quarantineRoot.path
+        return q == path || q.hasPrefix(path + "/")
+    }
+
     /// Restores ONE folder or app from a snapshot — the "Ordner oder App
     /// zurücksetzen …" feature (design 23.12., Marcel). `livePath` is a
     /// Data-volume-absolute path (e.g. "/Applications/Foo.app"); the same
@@ -933,6 +945,14 @@ final class BackupManager {
                                     livePath: String,
                                     dryRun: Bool,
                                     progress: (String) -> Void) -> BackupOutcome {
+        // Refuse the home folder (or any ancestor): it contains this app's
+        // quarantine root, so a reset would copy/move a tree into its own
+        // quarantine (recursion) and reset the app's live state underneath
+        // the running app. Fail before mounting — nothing heavy happens.
+        guard !containsQuarantineRoot(livePath) else {
+            appendLog("path restore FAILED: refused (path contains the quarantine root): \(livePath)")
+            return .fail("the home folder cannot be reset as a whole")
+        }
         // Mount first, while everything still runs — a mount failure must
         // not take anything down.
         guard let mountPoint = mountSnapshot(entry.name) else {

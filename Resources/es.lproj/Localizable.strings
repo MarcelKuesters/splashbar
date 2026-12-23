@@ -303,3 +303,4 @@ Después, activa de nuevo las instantáneas automáticas — la auto-prueba se e
 "restore.path.error.space" = "Espacio libre insuficiente: se necesitan %1$@, hay %2$@ libres.";
 "restore.path.protected.note" = "Esta carpeta está protegida por macOS y no se puede mover. El restablecimiento sustituye por tanto el contenido en el sitio — la carpeta en sí se conserva. El contenido anterior se guarda primero en cuarentena.";
 "restore.step.quarantine" = "Guardando el contenido actual …";
+"restore.path.error.home" = "La carpeta de inicio no se puede restablecer como un todo — contiene la subcarpeta de cuarentena de esta app, un restablecimiento giraría sobre sí misma. Restablece en su lugar carpetas o apps individuales. Carpetas eliminadas: créalas vacías primero y luego restablece exactamente esa carpeta.";

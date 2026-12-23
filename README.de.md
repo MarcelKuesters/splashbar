@@ -295,7 +295,10 @@ anzeigen"):
   Systempfade und externe Volumes sind ausgeschlossen. MacOS-geschützte
   Ordner (Schreibtisch, Dokumente, Downloads) lassen sich nicht
   verschieben — dort ersetzt der Reset den Inhalt im Platz (der alte
-  Inhalt geht vorher in die Quarantäne).
+  Inhalt geht vorher in die Quarantäne). Der Home-Ordner selbst ist
+  ausgeschlossen (er enthält die Quarantäne dieser App); gelöschte
+  Ordner stellst du wieder her, indem du sie erst leer neu anlegst und
+  dann genau diesen Ordner zurücksetzt.
 - **Snapshots …** — listet alle verfügbaren Snapshots mit Zeitangabe;
   du kannst jeden beliebigen davon wiederherstellen.
 - **Jetzt sichern** — legt sofort einen Snapshot an (und setzt den

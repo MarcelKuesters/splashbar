@@ -303,3 +303,4 @@
 "restore.path.error.space" = "可用空间不足：需要 %1$@，可用 %2$@。";
 "restore.path.protected.note" = "此文件夹受 macOS 保护，无法移动。因此重置会就地替换内容——文件夹本身保留。旧内容会先保存到隔离区。";
 "restore.step.quarantine" = "正在保存当前内容 …";
+"restore.path.error.home" = "无法整体重置主文件夹——它包含本应用的隔离子文件夹，重置会陷入自身循环。请改为恢复单个文件夹或应用。已删除的文件夹：先重新创建一个空文件夹，然后只重置该文件夹。";
