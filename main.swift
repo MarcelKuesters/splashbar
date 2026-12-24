@@ -3486,17 +3486,40 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard index >= 0, index < entries.count else { return }
         let entry = entries[index]
 
-        // Step 2: folder/app choice on the live system — the user browses
-        // their normal folders; the snapshot is just the source. cmd-shift-G
-        // in the standard dialog gives the advanced users a path field.
+        // Step 2: BROWSE the snapshot (Time Machine style). The dialog
+        // opens on the mounted snapshot, so even folders that were deleted
+        // live are still visible and selectable. The selected snapshot path
+        // maps 1:1 to its live path (the snapshot root IS the data volume).
+        guard let mountPoint = BackupManager.shared.mountSnapshot(entry.name) else {
+            let alert = NSAlert()
+            alert.messageText = tr("restore.error.mount.title")
+            alert.informativeText = tr("restore.error.mount")
+            runClosableAlert(alert)
+            return
+        }
         let dialog = NSOpenPanel()
         dialog.title = tr("restore.path.title")
         dialog.message = tr("restore.path.pick")
         dialog.canChooseFiles = true
         dialog.canChooseDirectories = true
         dialog.allowsMultipleSelection = false
-        guard dialog.runModal() == .OK, let url = dialog.url else { return }
-        guard let livePath = BackupManager.normalizedRestorePath(url.path) else {
+        dialog.directoryURL = URL(fileURLWithPath: mountPoint)
+        guard dialog.runModal() == .OK, let url = dialog.url else {
+            BackupManager.shared.unmountSnapshot()
+            return
+        }
+        let selectedPath = url.path
+        guard selectedPath.hasPrefix(mountPoint + "/") else {
+            BackupManager.shared.unmountSnapshot()
+            let alert = NSAlert()
+            alert.messageText = tr("restore.path.error.title")
+            alert.informativeText = tr("restore.path.error.invalid")
+            runClosableAlert(alert)
+            return
+        }
+        let mappedPath = "/" + String(selectedPath.dropFirst(mountPoint.count + 1))
+        guard let livePath = BackupManager.normalizedRestorePath(mappedPath) else {
+            BackupManager.shared.unmountSnapshot()
             let alert = NSAlert()
             alert.messageText = tr("restore.path.error.title")
             alert.informativeText = tr("restore.path.error.invalid")
@@ -3504,9 +3527,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return
         }
         // The home folder (or any ancestor) contains the app's own
-        // quarantine — resetting it would recurse into itself. Reject
-        // early, before the size estimate and confirmation.
+        // quarantine — resetting it would recurse into itself. Reject.
         if BackupManager.shared.containsQuarantineRoot(livePath) {
+            BackupManager.shared.unmountSnapshot()
             let alert = NSAlert()
             alert.messageText = tr("restore.path.error.title")
             alert.informativeText = tr("restore.path.error.home")
@@ -3514,36 +3537,31 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return
         }
 
-        // Step 3: size estimate from the snapshot + free space, then the
-        // safety confirmation. A failed estimate mount (e.g. missing Full
-        // Disk Access) just skips the size line — the restore itself shows
-        // the proper mount error.
-        var sizeBytes: Int64?
-        if let mountPoint = BackupManager.shared.mountSnapshot(entry.name) {
-            sizeBytes = BackupManager.shared.snapshotPathSize(mountPoint: mountPoint,
-                                                              absolutePath: livePath)
-            BackupManager.shared.unmountSnapshot()
-        }
+        // Step 3: honest size estimate — snapshot side AND live side. An
+        // in-place reset copies the current state into the quarantine
+        // (about the live folder's size) and rsyncs the snapshot content
+        // over it, so it needs roughly live + snapshot of free space. Refuse
+        // with clear numbers if there isn't room, instead of failing
+        // messily mid-run.
+        let sizeBytes = BackupManager.shared.snapshotPathSize(
+            mountPoint: mountPoint, absolutePath: livePath)
+        BackupManager.shared.unmountSnapshot()  // done browsing + estimating
+        let liveBytes = FileManager.default.fileExists(atPath: livePath)
+            ? (BackupManager.shared.livePathSize(livePath) ?? 0) : 0
         let byteFormatter = ByteCountFormatter()
         byteFormatter.allowedUnits = [.useGB, .useMB, .useKB]
         byteFormatter.countStyle = .file
         let freeBytes = BackupManager.shared.freeSpaceOnDataVolume()
-        if let sizeBytes, let freeBytes, sizeBytes > freeBytes {
+        if let sizeBytes, let freeBytes, liveBytes + sizeBytes > freeBytes {
             let alert = NSAlert()
             alert.messageText = tr("restore.path.error.title")
             alert.informativeText = tr("restore.path.error.space",
-                                       byteFormatter.string(fromByteCount: sizeBytes),
+                                       byteFormatter.string(fromByteCount: liveBytes + sizeBytes),
                                        byteFormatter.string(fromByteCount: freeBytes))
             runClosableAlert(alert)
             return
         }
         var info = tr("restore.path.confirm", livePath, formatter.string(from: entry.date))
-        // macOS-protected folders (Desktop/Documents/Downloads) cannot be
-        // moved — the restore resets their content in place instead. Tell
-        // the user before they confirm.
-        if BackupManager.shared.isRenameBlocked(livePath) {
-            info += "\n\n" + tr("restore.path.protected.note")
-        }
         if let sizeBytes, let freeBytes {
             info += "\n\n" + tr("restore.path.size",
                                 byteFormatter.string(fromByteCount: sizeBytes),

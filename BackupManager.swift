@@ -886,26 +886,24 @@ final class BackupManager {
         return Int64(fs.f_bavail) * Int64(fs.f_bsize)
     }
 
-    /// True when macOS protects the path with a "deny delete" ACL — the
-    /// TCC-protected standard folders (Desktop, Documents, Downloads).
-    /// Such folders cannot be renamed or moved, NOT EVEN WITH Full Disk
-    /// Access (verified live 23.12.: `mv` of an ACL-protected folder
-    /// returns "Permission denied" while content operations inside it
-    /// work). The path restore therefore resets their content in place
-    /// instead of swapping the folder.
-    func isRenameBlocked(_ path: String) -> Bool {
-        let result = runCommand("/bin/ls", ["-lde", path])
-        guard result.status == 0 else { return false }
-        return result.output.contains("deny delete")
+    /// Size of a LIVE path in bytes (`du -sk`). Used for the honest
+    /// disk-space check before an in-place reset: the quarantine copy of
+    /// the current state costs about as much as the folder itself.
+    func livePathSize(_ absolutePath: String) -> Int64? {
+        let result = runCommand("/usr/bin/du", ["-sk", absolutePath])
+        guard result.status == 0 else { return nil }
+        guard let first = result.output.split(
+                whereSeparator: { $0 == "\t" || $0 == " " || $0 == "\n" }).first,
+              let kb = Int64(first) else { return nil }
+        return kb * 1024
     }
 
     /// True when the path CONTAINS this app's quarantine root — i.e. the
     /// home folder itself or any of its ancestors (/Users, /). Resetting
-    /// such a folder would copy/move a tree into its own quarantine
-    /// subdirectory (recursion into itself) and reset the app's own live
-    /// state underneath the running app. The home folder also carries the
-    /// "deny delete" ACL, so it would take the in-place branch and hit
-    /// exactly that recursion. Rejected with a clear hint instead.
+    /// such a folder would copy the tree into the quarantine that lives
+    /// INSIDE it — infinite recursion into itself — and would reset the
+    /// app's own live state underneath the running app. Rejected with a
+    /// clear hint instead.
     func containsQuarantineRoot(_ path: String) -> Bool {
         let q = quarantineRoot.path
         return q == path || q.hasPrefix(path + "/")
@@ -969,44 +967,18 @@ final class BackupManager {
         var isDir: ObjCBool = false
         FileManager.default.fileExists(atPath: source, isDirectory: &isDir)
 
-        let stamp = Int(Date().timeIntervalSince1970)
-        let workDir = dryRun
-            ? FileManager.default.temporaryDirectory
-                .appendingPathComponent("splashbar-path-restore-\(stamp)")
-            : quarantineRoot.appendingPathComponent("path-restore-\(stamp)")
-        let staging = workDir.appendingPathComponent("staging")
-        let payload = staging.appendingPathComponent("payload")
-        do {
-            try FileManager.default.createDirectory(
-                at: payload, withIntermediateDirectories: true)
-        } catch {
-            return .fail("work dir: \(error.localizedDescription)")
-        }
-
-        // Phase 1: stage from the read-only snapshot while the system keeps
-        // running (same rationale as the full restore: no race with live
-        // writers). A directory is copied by its contents; a single file is
-        // copied under its own name.
-        progress("copy:\(livePath)")
-        let rsyncSource = isDir.boolValue ? source + "/" : source
-        let result = runCommand("/usr/bin/rsync",
-                                ["-a"] + socketExcludes(in: source)
-                                + [rsyncSource, payload.path + "/"])
-        guard result.status == 0 else {
-            try? FileManager.default.removeItem(at: workDir)
-            return .fail("rsync: \(result.output.trimmingCharacters(in: .whitespacesAndNewlines))")
-        }
-
+        // Dry run: the snapshot item exists and is reachable; nothing live
+        // is touched.
         if dryRun {
-            try? FileManager.default.removeItem(at: workDir)
             appendLog("path restore dry-run OK: \(entry.name) path=\(livePath)")
             return .ok(livePath)
         }
 
-        // Phase 2: swap. The live path is moved aside (quarantine, never
-        // deleted) and the staged copy is renamed in. Services are only
-        // stopped when the path touches a protected path — for an app
-        // bundle or a Homebrew directory everything keeps running.
+        let stamp = Int(Date().timeIntervalSince1970)
+        let workDir = quarantineRoot.appendingPathComponent("path-restore-\(stamp)")
+
+        // Services are only stopped when the path touches protected state —
+        // for an app bundle or a Homebrew directory everything keeps running.
         let touchesProtected = protectedPaths().contains { p in
             livePath == p.absolute || livePath.hasPrefix(p.absolute + "/")
         }
@@ -1016,99 +988,53 @@ final class BackupManager {
             stopServices()
         }
 
+        // ALWAYS IN PLACE — the folder itself is never moved or renamed
+        // (design 23.12., Marcel): renaming a folder needs write access to
+        // its PARENT, which the user lacks for root-owned dirs like
+        // /Applications or /opt/homebrew (and the home folder must not be
+        // touched at all — it holds the quarantine). Writing INSIDE a folder
+        // only needs write access to the folder itself, which the user has
+        // for all of those. So: 1) copy the current state into the
+        // quarantine (never delete), 2) rsync the snapshot content over the
+        // live path. --delete makes it an exact rollback: files added after
+        // the snapshot are removed (they survive in the quarantine).
         let liveExisted = FileManager.default.fileExists(atPath: livePath)
-        // macOS-protected folders (Desktop/Documents/Downloads carry a
-        // "deny delete" ACL) cannot be renamed — even Full Disk Access
-        // does not lift that (verified live 23.12.). For those the
-        // content is reset IN PLACE instead: old content first goes to
-        // the quarantine (never delete), then the staged snapshot
-        // content is rsync'd over it. The folder itself (inode, ACL,
-        // permissions) stays untouched; --delete removes files added
-        // after the snapshot.
-        let renameBlocked = isDir.boolValue && isRenameBlocked(livePath)
-
-        if renameBlocked {
-            appendLog("path restore: in-place mode (macOS-protected folder): \(livePath)")
-            if liveExisted {
-                let quarantined = workDir.appendingPathComponent("quarantined")
-                do {
-                    try FileManager.default.createDirectory(
-                        at: quarantined, withIntermediateDirectories: true)
-                } catch {
-                    appendLog("path restore FAILED: quarantine copy: \(error.localizedDescription)")
-                    if touchesProtected { startServices() }
-                    try? FileManager.default.removeItem(at: workDir)
-                    return .fail("quarantine: \(error.localizedDescription)")
-                }
-                progress("quarantine")
-                let qResult = runCommand("/usr/bin/rsync",
-                    ["-a"] + socketExcludes(in: livePath)
-                    + [livePath + "/", quarantined.path + "/"])
-                guard qResult.status == 0 else {
-                    let detail = qResult.output.trimmingCharacters(in: .whitespacesAndNewlines)
-                    appendLog("path restore FAILED: quarantine copy: \(detail)")
-                    if touchesProtected { startServices() }
-                    try? FileManager.default.removeItem(at: workDir)
-                    return .fail("quarantine: \(detail)")
-                }
-                appendLog("path restore quarantine copy: \(livePath) -> \(quarantined.path)")
-            }
-            progress("swap:\(livePath)")
-            let swapResult = runCommand("/usr/bin/rsync",
-                ["-a", "--delete", payload.path + "/", livePath + "/"])
-            guard swapResult.status == 0 else {
-                let detail = swapResult.output.trimmingCharacters(in: .whitespacesAndNewlines)
-                appendLog("path restore FAILED: in-place swap: \(detail)")
-                if touchesProtected { startServices() }
-                return .fail("swap: \(detail)")
-            }
-            appendLog("path restore swapped (in place): \(livePath)")
-        } else {
-            let aside = workDir.appendingPathComponent("aside")
-            if liveExisted {
-                do {
-                    try FileManager.default.moveItem(atPath: livePath, toPath: aside.path)
-                    appendLog("path restore quarantine: \(livePath) -> \(aside.path)")
-                } catch {
-                    appendLog("path restore FAILED: quarantine: \(error.localizedDescription)")
-                    if touchesProtected { startServices() }
-                    try? FileManager.default.removeItem(at: workDir)
-                    return .fail("quarantine: \(error.localizedDescription)")
-                }
-            }
+        if liveExisted {
+            let quarantined = workDir.appendingPathComponent("quarantined")
             do {
-                // A running app can recreate the path between quarantine and
-                // swap (the full restore hit this with ~/.splashbar) — remove a
-                // fresh copy so the staged payload can move in.
-                if liveExisted {
-                    try? FileManager.default.removeItem(atPath: livePath)
-                }
-                if isDir.boolValue {
-                    try FileManager.default.moveItem(atPath: payload.path, toPath: livePath)
-                } else {
-                    let fileName = (livePath as NSString).lastPathComponent
-                    try FileManager.default.moveItem(
-                        atPath: payload.appendingPathComponent(fileName).path, toPath: livePath)
-                }
-                appendLog("path restore swapped: \(livePath)")
+                try FileManager.default.createDirectory(
+                    at: quarantined, withIntermediateDirectories: true)
             } catch {
-                // Roll this path back from the quarantine.
-                appendLog("path restore FAILED: swap: \(error.localizedDescription)")
-                try? FileManager.default.removeItem(atPath: livePath)
-                if liveExisted, FileManager.default.fileExists(atPath: aside.path) {
-                    do {
-                        try FileManager.default.moveItem(atPath: aside.path, toPath: livePath)
-                        appendLog("path restore rollback: \(livePath)")
-                    } catch {
-                        appendLog("path restore rollback FAILED: \(livePath): \(error.localizedDescription)")
-                    }
-                }
+                appendLog("path restore FAILED: quarantine copy: \(error.localizedDescription)")
                 if touchesProtected { startServices() }
-                try? FileManager.default.removeItem(at: workDir)
-                return .fail("swap: \(error.localizedDescription)")
+                return .fail("quarantine: \(error.localizedDescription)")
             }
+            progress("quarantine")
+            let qSource = isDir.boolValue ? livePath + "/" : livePath
+            let qExcludes = isDir.boolValue ? socketExcludes(in: livePath) : []
+            let qResult = runCommand("/usr/bin/rsync",
+                ["-a"] + qExcludes + [qSource, quarantined.path + "/"])
+            guard qResult.status == 0 else {
+                let detail = qResult.output.trimmingCharacters(in: .whitespacesAndNewlines)
+                appendLog("path restore FAILED: quarantine copy: \(detail)")
+                if touchesProtected { startServices() }
+                return .fail("quarantine: \(detail)")
+            }
+            appendLog("path restore quarantine copy: \(livePath) -> \(quarantined.path)")
         }
-        try? FileManager.default.removeItem(at: staging)
+
+        progress("swap:\(livePath)")
+        let swapResult = isDir.boolValue
+            ? runCommand("/usr/bin/rsync",
+                         ["-a", "--delete", source + "/", livePath + "/"])
+            : runCommand("/usr/bin/rsync", ["-a", source, livePath])
+        guard swapResult.status == 0 else {
+            let detail = swapResult.output.trimmingCharacters(in: .whitespacesAndNewlines)
+            appendLog("path restore FAILED: in-place swap: \(detail) (previous state kept under \(workDir.path))")
+            if touchesProtected { startServices() }
+            return .fail("swap: \(detail)")
+        }
+        appendLog("path restore restored in place: \(livePath)")
 
         pruneQuarantine()
         if touchesProtected {

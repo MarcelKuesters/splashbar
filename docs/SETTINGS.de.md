@@ -212,18 +212,18 @@ Sekunden.
   (Gateway `running`, Splash-Server antwortet) bestanden hat. Der
   gleichnamige Menüeintrag (letzter Eintrag im Backup-Untermenü) stellt
   genau diesen Zustand wieder her.
-- **Ordner oder App zurücksetzen …:** Stellt einen einzelnen Ordner oder
-  eine App aus einem Snapshot wieder her — Snapshot wählen, dann im
-  Datei-Dialog den Ordner/die App auf dem live System auswählen (Pfade
-  mappen 1:1 in den Snapshot). Die Rückfrage zeigt Größe im Snapshot und
-  freien Speicher; der aktuelle Stand geht in die Quarantäne
-  (`path-restore-<zeitstempel>` — nie gelöscht). Services werden nur
-  gestoppt, wenn der Pfad einen geschützten Zustand berührt. Systempfade
-  und externe Volumes sind ausgeschlossen. MacOS-geschützte Ordner
-  (Schreibtisch/Dokumente/Downloads, „deny delete"-ACL): Reset im Platz
-  statt Verschieben — der alte Inhalt geht vorher in die Quarantäne.
-  Der Home-Ordner ist ausgeschlossen (er enthält die Quarantäne —
-  Recursion); gelöschte Ordner: erst leer anlegen, dann zurücksetzen.
+- **Ordner oder App zurücksetzen …:** Stellt einen einzelnen Ordner,
+  eine App oder eine Datei aus einem Snapshot wieder her — Snapshot
+  wählen, dann im Datei-Dialog direkt durch den Snapshot blättern
+  (Time-Machine-artig; auch gelöschte Ordner sind noch sichtbar).
+  Ausgewähltes wird an Ort und Stelle zurückgesetzt — der Ordner selbst
+  wird nie verschoben. Der aktuelle Inhalt geht vorher in die Quarantäne
+  (`path-restore-<zeitstempel>` — nie gelöscht), dann wird der
+  Snapshot-Stand darübergespielt: ein exakter Rollback, neuere Dateien
+  entfallen (bleiben aber in der Quarantäne). Services werden nur
+  gestoppt, wenn der Pfad einen geschützten Zustand berührt.
+  Ausgeschlossen: der Home-Ordner und alle Vorfahren (sie enthalten die
+  Quarantäne — Recursion) sowie Systempfade und externe Volumes.
   Headless: `--restore-path <pfad>`.
 - **Restore-Ablauf (zweiphasig):** Phase 1 kopiert aus dem gemounteten
   Snapshot in ein Staging-Verzeichnis, während das System weiterläuft

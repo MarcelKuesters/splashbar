@@ -283,22 +283,20 @@ anzeigen"):
   `~/.splashbar-quarantine/restore-<zeitstempel>` aufbewahrt; die 3
   jüngsten bleiben erhalten) und schiebt das Staging per Rename ein, dann
   Start und Health-Check. Downtime: Sekunden statt Minuten.
-- **Ordner oder App zurücksetzen …** — stellt einen einzelnen Ordner oder
-  eine App aus einem Snapshot wieder her (das Gegenstück zum Testen
-  fremder Software): Snapshot wählen, dann im Datei-Dialog den Ordner oder
-  die App auf deinem normalen System auswählen — die Pfade werden 1:1 in
-  den gemounteten Snapshot gemappt, du navigierst also ganz normal durch
-  dein System. Die Rückfrage zeigt vorher Größe im Snapshot und freien
-  Speicher; der aktuelle Stand geht in die Quarantäne (nie gelöscht).
-  Hermes und Splash laufen weiter, außer der Ordner gehört zu ihrem
-  Zustand — dann stoppt der Restore nur für den Tausch kurz die Services.
-  Systempfade und externe Volumes sind ausgeschlossen. MacOS-geschützte
-  Ordner (Schreibtisch, Dokumente, Downloads) lassen sich nicht
-  verschieben — dort ersetzt der Reset den Inhalt im Platz (der alte
-  Inhalt geht vorher in die Quarantäne). Der Home-Ordner selbst ist
-  ausgeschlossen (er enthält die Quarantäne dieser App); gelöschte
-  Ordner stellst du wieder her, indem du sie erst leer neu anlegst und
-  dann genau diesen Ordner zurücksetzt.
+- **Ordner oder App zurücksetzen …** — stellt einen einzelnen Ordner,
+  eine App oder eine Datei aus einem Snapshot wieder her. Snapshot
+  wählen, dann blätterst du im Datei-Dialog direkt durch den Snapshot —
+  Time-Machine-artig siehst du, was zu diesem Zeitpunkt drin war; auch
+  schon gelöschte Ordner sind noch sichtbar und wählbar. Ausgewähltes
+  wird an Ort und Stelle zurückgesetzt: Der Ordner selbst wird nie
+  verschoben. Der aktuelle Inhalt wird vorher in die Quarantäne
+  gesichert (nie gelöscht), dann der Snapshot-Stand darübergespielt —
+  ein exakter Rollback: Auch neuere Dateien werden entfernt, bleiben
+  aber in der Quarantäne erhalten. Hermes und Splash laufen weiter,
+  außer der Ordner gehört zu ihrem Zustand. Ausgeschlossen sind der
+  Home-Ordner und alle übergeordneten Ordner (sie enthalten die
+  Quarantäne — ein Reset würde in sich selbst laufen) sowie
+  Systempfade und externe Volumes.
 - **Snapshots …** — listet alle verfügbaren Snapshots mit Zeitangabe;
   du kannst jeden beliebigen davon wiederherstellen.
 - **Jetzt sichern** — legt sofort einen Snapshot an (und setzt den

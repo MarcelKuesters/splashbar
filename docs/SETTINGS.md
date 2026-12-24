@@ -197,18 +197,17 @@ worst case.
 - **Last known good:** the anchor that last passed the health checks
   (gateway `running`, Splash server answering). The menu entry of the same
   name (last item in the Backup submenu) restores exactly that state.
-- **Reset folder or app …:** restores a single folder or app from a
-  snapshot — pick the snapshot, then the folder/app on the live system in
-  a file dialog (paths map 1:1 into the snapshot). The confirmation shows
-  the size in the snapshot and the free space; the current state goes to
-  the quarantine (`path-restore-<timestamp>` — never deleted). Services
-  are only stopped when the path touches a protected path. System paths
-  and external volumes are excluded. Protected macOS folders
-  (Desktop/Documents/Downloads, "deny delete" ACL): in-place reset
-  instead of move — the old content goes to the quarantine first. The
-  home folder is excluded (it contains the quarantine — recursion);
-  deleted folders: create empty first, then reset.
-  Headless: `--restore-path <path>`.
+- **Reset folder or app …:** restores a single folder, app, or file
+  from a snapshot — pick the snapshot, then browse the snapshot directly
+  in a file dialog (Time Machine style; even deleted folders are still
+  visible). The selection is reset in place — the folder itself is never
+  moved. The current content goes to the quarantine first
+  (`path-restore-<timestamp>` — never deleted), then the snapshot state
+  is rsynced over it: an exact rollback, newer files are removed (but
+  survive in the quarantine). Services are only stopped when the path
+  touches a protected path. Excluded: the home folder and all ancestors
+  (they contain the quarantine — recursion), plus system paths and
+  external volumes. Headless: `--restore-path <path>`.
 - **Restore flow (two-phase):** phase 1 copies from the mounted snapshot
   into a staging directory while the system keeps running (no race with
   live writers like the Hermes desktop app). Phase 2: stop services →

@@ -291,8 +291,8 @@
 "restore.path.title" = "重置文件夹或应用";
 "restore.path.pick.snapshot" = "从哪个快照恢复？";
 "restore.path.next" = "下一步";
-"restore.path.pick" = "要重置哪个文件夹或应用？";
-"restore.path.confirm" = "%1$@ 将重置为 %2$@ 快照的状态。当前状态会先移入隔离区——不会删除。Hermes 和 Splash 会继续运行，除非该文件夹属于它们的状态。";
+"restore.path.pick" = "浏览快照并选择要恢复的文件夹或应用。";
+"restore.path.confirm" = "%1$@ 将重置为 %2$@ 快照的状态——精确回滚：快照之后添加的文件将被移除。当前状态会先移入隔离区（不会删除），并可从那里恢复。Hermes 和 Splash 会继续运行，除非该文件夹属于它们的状态。";
 "restore.path.size" = "快照中的大小： %@ · 卷可用空间： %@";
 "restore.path.reset" = "重置";
 "restore.path.progress" = "正在重置 …";
@@ -303,4 +303,4 @@
 "restore.path.error.space" = "可用空间不足：需要 %1$@，可用 %2$@。";
 "restore.path.protected.note" = "此文件夹受 macOS 保护，无法移动。因此重置会就地替换内容——文件夹本身保留。旧内容会先保存到隔离区。";
 "restore.step.quarantine" = "正在保存当前内容 …";
-"restore.path.error.home" = "无法整体重置主文件夹——它包含本应用的隔离子文件夹，重置会陷入自身循环。请改为恢复单个文件夹或应用。已删除的文件夹：先重新创建一个空文件夹，然后只重置该文件夹。";
+"restore.path.error.home" = "无法整体重置主文件夹——它包含本应用的隔离子文件夹，重置会陷入自身循环。请改为恢复单个文件夹或应用——即使已删除的文件夹也能在快照浏览器中看到并选择。";

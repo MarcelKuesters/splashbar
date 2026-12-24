@@ -291,8 +291,8 @@ Ensuite, réactivez les instantanés automatiques — l’auto-test sera relanc�
 "restore.path.title" = "Réinitialiser un dossier ou une app";
 "restore.path.pick.snapshot" = "Depuis quel instantané réinitialiser ?";
 "restore.path.next" = "Suivant";
-"restore.path.pick" = "Quel dossier ou quelle app réinitialiser ?";
-"restore.path.confirm" = "%1$@ sera réinitialisé à l'état de l'instantané du %2$@. L'état actuel est d'abord déplacé en quarantaine — pas supprimé. Hermes et Splash continuent de fonctionner, sauf si le dossier appartient à leur état.";
+"restore.path.pick" = "Parcourez l’instantané et sélectionnez le dossier ou l’app à restaurer.";
+"restore.path.confirm" = "%1$@ sera réinitialisé à l’état de l’instantané du %2$@ — un roll-back exact : les fichiers ajoutés depuis l’instantané sont supprimés. L’état actuel est d’abord déplacé en quarantaine (pas supprimé) et peut être restauré depuis là. Hermes et Splash continuent de fonctionner, sauf si le dossier appartient à leur état.";
 "restore.path.size" = "Taille dans l'instantané : %@ · Libre sur le volume : %@";
 "restore.path.reset" = "Réinitialiser";
 "restore.path.progress" = "Réinitialisation …";
@@ -303,4 +303,4 @@ Ensuite, réactivez les instantanés automatiques — l’auto-test sera relanc�
 "restore.path.error.space" = "Pas assez d'espace libre : %1$@ nécessaires, %2$@ libres.";
 "restore.path.protected.note" = "Ce dossier est protégé par macOS et ne peut pas être déplacé. La réinitialisation remplace donc le contenu sur place — le dossier lui-même est conservé. L’ancien contenu est d’abord enregistré en quarantaine.";
 "restore.step.quarantine" = "Enregistrement du contenu actuel …";
-"restore.path.error.home" = "Le dossier personnel ne peut pas être réinitialisé dans son ensemble — il contient le sous-dossier de quarantaine de cette application, une réinitialisation tournerait sur elle-même. Restaure plutôt des dossiers ou apps individuels. Dossiers supprimés : recrée-les vides d’abord, puis réinitialise exactement ce dossier.";
+"restore.path.error.home" = "Le dossier personnel ne peut pas être réinitialisé dans son ensemble — il contient le sous-dossier de quarantaine de cette application, une réinitialisation tournerait sur elle-même. Restaure plutôt des dossiers ou apps individuels — même les dossiers supprimés sont visibles et sélectionnables dans le navigateur d’instantané.";

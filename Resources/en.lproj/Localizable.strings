@@ -295,8 +295,8 @@ Then activate the automatic snapshots again — the self-test runs once more aut
 "restore.path.title" = "Reset folder or app";
 "restore.path.pick.snapshot" = "Which snapshot should be restored from?";
 "restore.path.next" = "Next";
-"restore.path.pick" = "Which folder or app do you want to reset?";
-"restore.path.confirm" = "%1$@ will be reset to the state of the snapshot from %2$@. The current state is moved to quarantine first — not deleted. Hermes and Splash keep running unless the folder belongs to their state.";
+"restore.path.pick" = "Browse the snapshot and select the folder or app you want to restore.";
+"restore.path.confirm" = "%1$@ will be reset to the snapshot state from %2$@ — an exact rollback: files added since the snapshot are removed. The current state is moved to quarantine first (not deleted) and can be restored from there. Hermes and Splash keep running unless the folder belongs to their state.";
 "restore.path.size" = "Size in snapshot: %@ · Free on volume: %@";
 "restore.path.reset" = "Reset";
 "restore.path.progress" = "Resetting …";
@@ -307,4 +307,4 @@ Then activate the automatic snapshots again — the self-test runs once more aut
 "restore.path.error.space" = "Not enough free space: %1$@ needed, %2$@ free.";
 "restore.path.protected.note" = "This folder is protected by macOS and cannot be moved. The reset therefore replaces the content in place — the folder itself stays. The old content is saved to quarantine first.";
 "restore.step.quarantine" = "Saving the current content …";
-"restore.path.error.home" = "The home folder cannot be reset as a whole — it contains this app's quarantine subfolder, so a reset would run into itself. Restore individual folders or apps instead. Deleted folders: create them empty again first, then reset exactly that folder.";
+"restore.path.error.home" = "The home folder cannot be reset as a whole — it contains this app's quarantine subfolder, so a reset would run into itself. Restore individual folders or apps instead — even deleted folders are visible and selectable in the snapshot browser.";

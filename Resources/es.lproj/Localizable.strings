@@ -291,8 +291,8 @@ Después, activa de nuevo las instantáneas automáticas — la auto-prueba se e
 "restore.path.title" = "Restablecer carpeta o app";
 "restore.path.pick.snapshot" = "¿De qué instantánea se debe restablecer?";
 "restore.path.next" = "Siguiente";
-"restore.path.pick" = "¿Qué carpeta o app quieres restablecer?";
-"restore.path.confirm" = "%1$@ se restablecerá al estado de la instantánea del %2$@. El estado actual se mueve primero a cuarentena — no se elimina. Hermes y Splash siguen funcionando, salvo que la carpeta pertenezca a su estado.";
+"restore.path.pick" = "Explora la instantánea y selecciona la carpeta o app que quieres restaurar.";
+"restore.path.confirm" = "%1$@ se restablecerá al estado de la instantánea del %2$@ — un roll-back exacto: los archivos añadidos desde la instantánea se eliminan. El estado actual se mueve primero a cuarentena (no se elimina) y puede restaurarse desde allí. Hermes y Splash siguen funcionando, salvo que la carpeta pertenezca a su estado.";
 "restore.path.size" = "Tamaño en la instantánea: %@ · Libre en el volumen: %@";
 "restore.path.reset" = "Restablecer";
 "restore.path.progress" = "Restableciendo …";
@@ -303,4 +303,4 @@ Después, activa de nuevo las instantáneas automáticas — la auto-prueba se e
 "restore.path.error.space" = "Espacio libre insuficiente: se necesitan %1$@, hay %2$@ libres.";
 "restore.path.protected.note" = "Esta carpeta está protegida por macOS y no se puede mover. El restablecimiento sustituye por tanto el contenido en el sitio — la carpeta en sí se conserva. El contenido anterior se guarda primero en cuarentena.";
 "restore.step.quarantine" = "Guardando el contenido actual …";
-"restore.path.error.home" = "La carpeta de inicio no se puede restablecer como un todo — contiene la subcarpeta de cuarentena de esta app, un restablecimiento giraría sobre sí misma. Restablece en su lugar carpetas o apps individuales. Carpetas eliminadas: créalas vacías primero y luego restablece exactamente esa carpeta.";
+"restore.path.error.home" = "La carpeta de inicio no se puede restablecer como un todo — contiene la subcarpeta de cuarentena de esta app, un restablecimiento giraría sobre sí misma. Restablece en su lugar carpetas o apps individuales — incluso las carpetas eliminadas están visibles y se pueden seleccionar en el navegador de instantáneas.";

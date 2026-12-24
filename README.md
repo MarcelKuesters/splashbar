@@ -271,20 +271,17 @@ log”):
   are kept) and swaps the staged copy in with plain renames, then
   restarts the services and verifies health. Downtime: seconds, not
   minutes.
-- **Reset folder or app …** — restores a single folder or app from a
-  snapshot (the counterpart for testing third-party software): pick the
-  snapshot, then pick the folder or app in a file dialog on your normal
-  system — the paths map 1:1 into the mounted snapshot, so you just
-  browse your usual folders. The confirmation shows the size in the
-  snapshot and the free space first; the current state goes to the
-  quarantine (never deleted). Hermes and Splash keep running unless the
-  folder belongs to their state — then the restore only stops the
-  services briefly for the swap. System paths and external volumes are
-  excluded. Protected macOS folders (Desktop, Documents, Downloads)
-  cannot be moved — there the reset replaces the content in place (the
-  old content goes to the quarantine first). The home folder itself is
-  excluded (it contains this app's quarantine); to recover a deleted
-  folder, create it empty again first, then reset exactly that folder.
+- **Reset folder or app …** — restores a single folder, app, or file
+  from a snapshot. Pick the snapshot, then browse the snapshot directly
+  in a file dialog — Time Machine style, you see what was there at that
+  point; even already-deleted folders are still visible and selectable.
+  The selection is reset in place: the folder itself is never moved. The
+  current content is saved to the quarantine first (never deleted), then
+  the snapshot state is rsynced over it — an exact rollback: newer files
+  are removed too, but survive in the quarantine. Hermes and Splash keep
+  running unless the folder belongs to their state. Excluded: the home
+  folder and any ancestor (they contain the quarantine — a reset would
+  run into itself), plus system paths and external volumes.
 - **Snapshots …** — lists every available snapshot with its age; you can
   restore any of them.
 - **Back up now** — takes a snapshot immediately (and sets the "last known
