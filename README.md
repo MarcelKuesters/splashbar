@@ -266,9 +266,9 @@ log”):
   click, confirmed, done: the restore runs in two phases — phase 1 copies
   from the mounted snapshot into a staging directory while the system
   keeps running (no race with live writers), phase 2 stops the services,
-  moves the current state to a quarantine (it is *never* deleted, kept
-  under `~/.splashbar-quarantine/restore-<timestamp>`; the 3 most recent
-  are kept) and swaps the staged copy in with plain renames, then
+  moves the current state to a quarantine (`~/.splashbar-quarantine/restore-<timestamp>`,
+  kept as a rollback path — only the most recent one remains) and swaps
+  the staged copy in with plain renames, then
   restarts the services and verifies health. Downtime: seconds, not
   minutes.
 - **Reset folder or app …** — restores a single folder, app, or file

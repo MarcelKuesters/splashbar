@@ -1232,11 +1232,11 @@ final class BackupManager {
         DispatchQueue.main.async { completion(.ok(detail)) }
     }
 
-    /// Keeps only the 3 most recent quarantine directories — the full
-    /// restore's safety net and any rare leftovers; older ones are removed.
-    /// Only real directories count: a stray .DS_Store must not take a
-    /// "keep" slot. Path restores remove their own quarantine on success,
-    /// so they leave nothing behind.
+    /// Keeps only the most recent (1) quarantine directory — older ones are
+    /// removed. (Marcels Entscheidung 24.12.: „nur 1" — bewusst auch fürs
+    /// Full-Restore-Netz.) Only real directories count: a stray .DS_Store
+    /// must not take the "keep" slot. Path restores remove their own
+    /// quarantine on success, so they leave nothing behind.
     private func pruneQuarantine() {
         let fm = FileManager.default
         guard let items = try? fm.contentsOfDirectory(
@@ -1252,7 +1252,7 @@ final class BackupManager {
             guard let vals = vals, vals.isDirectory == true else { return nil }
             return (url, vals.contentModificationDate ?? Date.distantPast)
         }.sorted { $0.1 > $1.1 }
-        for (dir, _) in dated.dropFirst(3) {
+        for (dir, _) in dated.dropFirst(1) {
             try? fm.removeItem(at: dir)
             appendLog("quarantine pruned: \(dir.lastPathComponent)")
         }

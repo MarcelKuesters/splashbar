@@ -214,8 +214,9 @@ worst case.
   into a staging directory while the system keeps running (no race with
   live writers like the Hermes desktop app). Phase 2: stop services →
   per path: move the current state to a quarantine
-  (`~/.splashbar-quarantine/restore-<timestamp>` — never deleted, the 3
-  most recent are kept) → swap the staged copy in with renames → start
+  (`~/.splashbar-quarantine/restore-<timestamp>`, kept as a rollback
+  path — only the most recent one remains) → swap the staged copy in
+  with renames → start
   services → health check (20 × 3 s). Downtime: seconds, not minutes. A
   failure rolls the affected path back from the quarantine.
 - **Permission:** mounting a snapshot requires Full Disk Access for

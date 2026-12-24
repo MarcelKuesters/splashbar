@@ -231,8 +231,8 @@ Sekunden.
   Snapshot in ein Staging-Verzeichnis, während das System weiterläuft
   (kein Race mit Live-Schreibern wie der Hermes-Desktop-App). Phase 2:
   Services stoppen → pro Pfad: aktueller Zustand in Quarantäne
-  (`~/.splashbar-quarantine/restore-<zeitstempel>` — wird nie gelöscht,
-  die 3 jüngsten werden gehalten) → Staging per Rename einschieben →
+  (`~/.splashbar-quarantine/restore-<zeitstempel>`, als Rückweg behalten —
+  nur die jüngste bleibt erhalten) → Staging per Rename einschieben →
   Services starten → Health-Check (20 × 3 s). Downtime: Sekunden statt
   Minuten. Ein Fehler rollt den betroffenen Pfad aus der Quarantäne zurück.
 - **Berechtigung:** Das Mounten eines Snapshots für die Wiederherstellung

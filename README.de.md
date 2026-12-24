@@ -279,9 +279,9 @@ anzeigen"):
   läuft zweiphasig — Phase 1 kopiert aus dem gemounteten Snapshot in ein
   Staging-Verzeichnis, während das System weiterläuft (kein Race mit
   Live-Schreibern), Phase 2 stoppt die Services, schiebt den aktuellen
-  Zustand in eine Quarantäne (er wird *nie* gelöscht, sondern unter
-  `~/.splashbar-quarantine/restore-<zeitstempel>` aufbewahrt; die 3
-  jüngsten bleiben erhalten) und schiebt das Staging per Rename ein, dann
+  Zustand in eine Quarantäne (`~/.splashbar-quarantine/restore-<zeitstempel>`,
+  als Rückweg behalten — nur die jüngste bleibt erhalten) und schiebt das
+  Staging per Rename ein, dann
   Start und Health-Check. Downtime: Sekunden statt Minuten.
 - **Ordner oder App zurücksetzen …** — stellt einen einzelnen Ordner,
   eine App oder eine Datei aus einem Snapshot wieder her. Snapshot
