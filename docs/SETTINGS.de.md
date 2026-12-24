@@ -217,10 +217,12 @@ Sekunden.
   wählen, dann im Datei-Dialog direkt durch den Snapshot blättern
   (Time-Machine-artig; auch gelöschte Ordner sind noch sichtbar).
   Ausgewähltes wird an Ort und Stelle zurückgesetzt — der Ordner selbst
-  wird nie verschoben. Der aktuelle Inhalt geht vorher in die Quarantäne
-  (`path-restore-<zeitstempel>` — nie gelöscht), dann wird der
+  wird nie verschoben. Der aktuelle Inhalt geht vorher in eine
+  temporäre Quarantäne (`path-restore-<zeitstempel>`), dann wird der
   Snapshot-Stand darübergespielt: ein exakter Rollback, neuere Dateien
-  entfallen (bleiben aber in der Quarantäne). Services werden nur
+  entfallen (liegen bis zum Lauf-Ende in der Quarantäne). Scheitert der
+  Reset, rollt die App automatisch zurück; bei Erfolg wird die
+  Quarantäne entfernt. Services werden nur
   gestoppt, wenn der Pfad einen geschützten Zustand berührt.
   Ausgeschlossen: der Home-Ordner und alle Vorfahren (sie enthalten die
   Quarantäne — Recursion) sowie Systempfade und externe Volumes.

@@ -289,10 +289,12 @@ anzeigen"):
   Time-Machine-artig siehst du, was zu diesem Zeitpunkt drin war; auch
   schon gelöschte Ordner sind noch sichtbar und wählbar. Ausgewähltes
   wird an Ort und Stelle zurückgesetzt: Der Ordner selbst wird nie
-  verschoben. Der aktuelle Inhalt wird vorher in die Quarantäne
-  gesichert (nie gelöscht), dann der Snapshot-Stand darübergespielt —
-  ein exakter Rollback: Auch neuere Dateien werden entfernt, bleiben
-  aber in der Quarantäne erhalten. Hermes und Splash laufen weiter,
+  verschoben. Der aktuelle Inhalt wird vorher in eine temporäre
+  Quarantäne gesichert, dann der Snapshot-Stand darübergespielt — ein
+  exakter Rollback: Auch neuere Dateien werden entfernt (sie liegen bis
+  zum Lauf-Ende in der Quarantäne). Scheitert der Reset, rollt die App
+  automatisch aus der Quarantäne zurück; bei Erfolg wird sie wieder
+  entfernt, damit nichts übrig bleibt. Hermes und Splash laufen weiter,
   außer der Ordner gehört zu ihrem Zustand. Ausgeschlossen sind der
   Home-Ordner und alle übergeordneten Ordner (sie enthalten die
   Quarantäne — ein Reset würde in sich selbst laufen) sowie

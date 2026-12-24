@@ -276,9 +276,12 @@ log”):
   in a file dialog — Time Machine style, you see what was there at that
   point; even already-deleted folders are still visible and selectable.
   The selection is reset in place: the folder itself is never moved. The
-  current content is saved to the quarantine first (never deleted), then
-  the snapshot state is rsynced over it — an exact rollback: newer files
-  are removed too, but survive in the quarantine. Hermes and Splash keep
+  current content is saved to a temporary quarantine first, then the
+  snapshot state is rsynced over it — an exact rollback: newer files are
+  removed too (they sit in the quarantine until the operation ends). If
+  the reset fails, the app rolls back automatically from the quarantine;
+  on success the quarantine is removed again — nothing is left behind.
+  Hermes and Splash keep
   running unless the folder belongs to their state. Excluded: the home
   folder and any ancestor (they contain the quarantine — a reset would
   run into itself), plus system paths and external volumes.

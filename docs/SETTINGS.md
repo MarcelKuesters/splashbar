@@ -201,10 +201,12 @@ worst case.
   from a snapshot — pick the snapshot, then browse the snapshot directly
   in a file dialog (Time Machine style; even deleted folders are still
   visible). The selection is reset in place — the folder itself is never
-  moved. The current content goes to the quarantine first
-  (`path-restore-<timestamp>` — never deleted), then the snapshot state
-  is rsynced over it: an exact rollback, newer files are removed (but
-  survive in the quarantine). Services are only stopped when the path
+  moved. The current content goes to a temporary quarantine first
+  (`path-restore-<timestamp>`), then the snapshot state is rsynced over
+  it: an exact rollback, newer files are removed (they sit in the
+  quarantine until the operation ends). If the reset fails, the app
+  rolls back automatically; on success the quarantine is removed.
+  Services are only stopped when the path
   touches a protected path. Excluded: the home folder and all ancestors
   (they contain the quarantine — recursion), plus system paths and
   external volumes. Headless: `--restore-path <path>`.
