@@ -3503,6 +3503,11 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         dialog.canChooseFiles = true
         dialog.canChooseDirectories = true
         dialog.allowsMultipleSelection = false
+        // Show dotfiles (.ssh, .zshrc, .cache, …) by default — the snapshot
+        // browser must expose hidden config folders, not just visible ones,
+        // so a dummy user can restore e.g. a deleted .ssh without knowing
+        // the Cmd+Shift+. toggle.
+        dialog.showsHiddenFiles = true
         dialog.directoryURL = URL(fileURLWithPath: mountPoint)
         guard dialog.runModal() == .OK, let url = dialog.url else {
             BackupManager.shared.unmountSnapshot()
