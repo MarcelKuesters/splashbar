@@ -59,7 +59,7 @@ cat > "$APP/Contents/Info.plist" <<'EOF'
  <key>CFBundleExecutable</key><string>SplashBar</string>
  <key>CFBundleIconFile</key><string>AppIcon</string>
  <key>CFBundlePackageType</key><string>APPL</string>
- <key>CFBundleShortVersionString</key><string>1.4.7</string>
+ <key>CFBundleShortVersionString</key><string>1.4.8</string>
  <key>CFBundleDevelopmentRegion</key><string>de</string>
  <key>CFBundleLocalizations</key><array>
   <string>de</string>
