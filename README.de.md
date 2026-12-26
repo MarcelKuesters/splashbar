@@ -279,10 +279,26 @@ anzeigen"):
   läuft zweiphasig — Phase 1 kopiert aus dem gemounteten Snapshot in ein
   Staging-Verzeichnis, während das System weiterläuft (kein Race mit
   Live-Schreibern), Phase 2 stoppt die Services, schiebt den aktuellen
-  Zustand in eine Quarantäne (er wird *nie* gelöscht, sondern unter
-  `~/.splashbar-quarantine/restore-<zeitstempel>` aufbewahrt; die 3
-  jüngsten bleiben erhalten) und schiebt das Staging per Rename ein, dann
+  Zustand in eine Quarantäne (`~/.splashbar-quarantine/restore-<zeitstempel>`,
+  als Rückweg behalten — nur die jüngste bleibt erhalten) und schiebt das
+  Staging per Rename ein, dann
   Start und Health-Check. Downtime: Sekunden statt Minuten.
+- **Ordner oder App zurücksetzen …** — stellt einen einzelnen Ordner,
+  eine App oder eine Datei aus einem Snapshot wieder her. Snapshot
+  wählen, dann blätterst du im Datei-Dialog direkt durch den Snapshot —
+  Time-Machine-artig siehst du, was zu diesem Zeitpunkt drin war; auch
+  schon gelöschte Ordner sind noch sichtbar und wählbar. Ausgewähltes
+  wird an Ort und Stelle zurückgesetzt: Der Ordner selbst wird nie
+  verschoben. Der aktuelle Inhalt wird vorher in eine temporäre
+  Quarantäne gesichert, dann der Snapshot-Stand darübergespielt — ein
+  exakter Rollback: Auch neuere Dateien werden entfernt (sie liegen bis
+  zum Lauf-Ende in der Quarantäne). Scheitert der Reset, rollt die App
+  automatisch aus der Quarantäne zurück; bei Erfolg wird sie wieder
+  entfernt, damit nichts übrig bleibt. Hermes und Splash laufen weiter,
+  außer der Ordner gehört zu ihrem Zustand. Ausgeschlossen sind der
+  Home-Ordner und alle übergeordneten Ordner (sie enthalten die
+  Quarantäne — ein Reset würde in sich selbst laufen) sowie
+  Systempfade und externe Volumes.
 - **Snapshots …** — listet alle verfügbaren Snapshots mit Zeitangabe;
   du kannst jeden beliebigen davon wiederherstellen.
 - **Jetzt sichern** — legt sofort einen Snapshot an (und setzt den

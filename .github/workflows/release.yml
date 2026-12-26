@@ -84,42 +84,48 @@ jobs:
             SplashBar-Lite.dmg
             SplashBar-Lite.dmg.sha256
           body: |
-            **Neu in 1.4.7 — Splash 1.9.1 im Bundle, Doku-Sync**
+            **Neu in 1.4.8 — Ordner/App aus Snapshots zurücksetzen, sicherer Rollback**
 
-            - **Gebündelte Standard-Runtime auf Splash 1.9.1:** Frische
-              `SplashBar.dmg`-Installationen starten direkt mit Splash
-              1.9.1 statt 1.8.2. Bestandsinstallationen bekommen 1.9.1
-              über das Auto-Update ohnehin angeboten — der Wechsel
-              bleibt eine Entscheidung im Menü.
-            - **Was Splash 1.9.1 bringt:** Muse Glimmer decodiert bis zu
-              15 % schneller (optimierte Q4_K-Kernels); schnellerer
-              Qwen4-Prefill bei weniger temporärem Speicherverbrauch;
-              weniger SSD-Lesezugriffe, wenn lange Chats mit kurzen
-              Follow-ups fortgesetzt werden; zuverlässigere KV-Cache-
-              Recovery unter Speicherdruck und geringerer Speichergipfel
-              beim Start von Vision-Modellen.
-            - **Doku-Sync:** README (de/en) und Einstellungs-Referenz
-              (de/en) nennen die gebündelte 1.9.1; CONTRIBUTING
-              entspricht dem aktuellen Repo-Zustand.
+            - **Ordner oder App aus einem Snapshot zurücksetzen (neu):**
+              Neuer Menüpunkt „Ordner oder App zurücksetzen …" stellt
+              einzelne Ordner, Apps oder Dateien aus einem APFS-Snapshot
+              wieder her. Snapshot wählen, dann Time-Machine-artig direkt
+              im Snapshot durchblättern — auch schon gelöschte Ordner
+              sind noch sichtbar und wählbar.
+            - **Reset an Ort und Stelle, exakter Rollback:** Der Ordner
+              selbst wird nie verschoben; der aktuelle Zustand wird
+              vorher in eine temporäre Quarantäne gesichert, dann der
+              Snapshot-Stand darübergespielt. Auch neuere Dateien
+              entfallen (exakter Rollback).
+            - **Auto-Rückwicklung bei Fehlern:** Scheitert der Reset,
+              rollt die App automatisch aus der Quarantäne zurück; bei
+              Erfolg wird die Quarantäne wieder entfernt — es bleibt
+              nichts liegen.
+            - **Versteckte Dateien sichtbar:** Der Snapshot-Browser zeigt
+              Dotfiles (.ssh, .zshrc, .cache) standardmäßig — kein
+              Cmd+Shift+. mehr nötig. Der Home-Ordner ist als Ganzes
+              ausgeschlossen (Recursion-Schutz).
 
             ---
 
-            **What's new in 1.4.7 — Splash 1.9.1 bundled, docs synced**
+            **What's new in 1.4.8 — reset a folder/app from snapshots, safe rollback**
 
-            - **Bundled standard runtime raised to Splash 1.9.1:** Fresh
-              `SplashBar.dmg` installs start straight onto Splash 1.9.1
-              instead of 1.8.2. Existing installs are offered 1.9.1
-              through the auto-update anyway — the switch stays a
-              decision in the menu.
-            - **What Splash 1.9.1 brings:** Muse Glimmer decodes up to
-              15 % faster (optimized Q4_K kernels); faster Qwen4 prefill
-              with lower temporary memory use; fewer SSD page reads when
-              resuming long chats with short follow-ups; more reliable
-              KV-cache recovery under memory pressure and lower peak
-              memory when starting vision models.
-            - **Docs synced:** README (de/en) and the settings reference
-              (de/en) name the bundled 1.9.1; CONTRIBUTING matches the
-              repo's current state.
+            - **Reset a folder or app from a snapshot (new):** New menu
+              item "Reset folder or app …" restores individual folders,
+              apps, or files from an APFS snapshot. Pick the snapshot,
+              then browse it directly, Time Machine style — even
+              already-deleted folders stay visible and selectable.
+            - **In-place reset, exact rollback:** The folder itself is
+              never moved; the current state is saved to a temporary
+              quarantine first, then the snapshot state is rsynced over
+              it. Newer files are removed too (exact rollback).
+            - **Auto-recovery on failures:** If the reset fails, the app
+              rolls back automatically from the quarantine; on success
+              the quarantine is removed — nothing is left behind.
+            - **Hidden files visible:** The snapshot browser shows
+              dotfiles (.ssh, .zshrc, .cache) by default — no Cmd+Shift+.
+              toggle needed. The home folder is excluded as a whole
+              (recursion protection).
 
             **Install:** open the DMG and drag **SplashBar** into
             **Applications**. Unsure which variant? Take the standard

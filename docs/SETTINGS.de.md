@@ -212,12 +212,27 @@ Sekunden.
   (Gateway `running`, Splash-Server antwortet) bestanden hat. Der
   gleichnamige Menüeintrag (letzter Eintrag im Backup-Untermenü) stellt
   genau diesen Zustand wieder her.
+- **Ordner oder App zurücksetzen …:** Stellt einen einzelnen Ordner,
+  eine App oder eine Datei aus einem Snapshot wieder her — Snapshot
+  wählen, dann im Datei-Dialog direkt durch den Snapshot blättern
+  (Time-Machine-artig; auch gelöschte Ordner sind noch sichtbar).
+  Ausgewähltes wird an Ort und Stelle zurückgesetzt — der Ordner selbst
+  wird nie verschoben. Der aktuelle Inhalt geht vorher in eine
+  temporäre Quarantäne (`path-restore-<zeitstempel>`), dann wird der
+  Snapshot-Stand darübergespielt: ein exakter Rollback, neuere Dateien
+  entfallen (liegen bis zum Lauf-Ende in der Quarantäne). Scheitert der
+  Reset, rollt die App automatisch zurück; bei Erfolg wird die
+  Quarantäne entfernt. Services werden nur
+  gestoppt, wenn der Pfad einen geschützten Zustand berührt.
+  Ausgeschlossen: der Home-Ordner und alle Vorfahren (sie enthalten die
+  Quarantäne — Recursion) sowie Systempfade und externe Volumes.
+  Headless: `--restore-path <pfad>`.
 - **Restore-Ablauf (zweiphasig):** Phase 1 kopiert aus dem gemounteten
   Snapshot in ein Staging-Verzeichnis, während das System weiterläuft
   (kein Race mit Live-Schreibern wie der Hermes-Desktop-App). Phase 2:
   Services stoppen → pro Pfad: aktueller Zustand in Quarantäne
-  (`~/.splashbar-quarantine/restore-<zeitstempel>` — wird nie gelöscht,
-  die 3 jüngsten werden gehalten) → Staging per Rename einschieben →
+  (`~/.splashbar-quarantine/restore-<zeitstempel>`, als Rückweg behalten —
+  nur die jüngste bleibt erhalten) → Staging per Rename einschieben →
   Services starten → Health-Check (20 × 3 s). Downtime: Sekunden statt
   Minuten. Ein Fehler rollt den betroffenen Pfad aus der Quarantäne zurück.
 - **Berechtigung:** Das Mounten eines Snapshots für die Wiederherstellung
@@ -239,7 +254,8 @@ Sekunden.
   und Health-Check. Der Weg für den schlimmsten Fall: neue Platte, neuer
   Mac, keine Snapshots mehr.
 - **Headless-CLI:** `SplashBar --status | --self-test | --snapshot |
-  --restore-dry | --check-update` (siehe README, „Hermes-Backup & Wiederherstellung“).
+  --restore-dry | --restore-path <pfad> | --check-update` (siehe README,
+  „Hermes-Backup & Wiederherstellung“).
 
 Ein Time-Machine- oder sonstiges externes Platten-Backup von `~/` bleibt
 als dritte, vom Mac unabhängige Ebene sinnvoll — die Snapshots selbst

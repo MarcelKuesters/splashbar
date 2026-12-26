@@ -842,6 +842,264 @@ final class BackupManager {
         return .ok(detail)
     }
 
+    // MARK: path restore (single folder or app)
+
+    /// Normalizes a user-picked path for a path restore and rejects paths a
+    /// snapshot restore must not touch. Accepts both the live form
+    /// ("/Applications/Foo.app") and the explicit Data-volume form
+    /// ("/System/Volumes/Data/Applications/Foo.app") and returns the
+    /// Data-volume-absolute form ("/Applications/Foo.app"). Returns nil for
+    /// the volume root, the firmlink stub areas ("/System", "/Volumes",
+    /// the swap dir) — those are either not on the Data volume or must not
+    /// be reset from a data snapshot.
+    static func normalizedRestorePath(_ raw: String) -> String? {
+        var p = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !p.isEmpty else { return nil }
+        let dataPrefix = "/System/Volumes/Data"
+        if p == dataPrefix { return nil }
+        if p.hasPrefix(dataPrefix + "/") {
+            p = String(p.dropFirst(dataPrefix.count))
+        }
+        p = (p as NSString).standardizingPath
+        guard p.hasPrefix("/") else { return nil }
+        if p == "/" { return nil }
+        for refused in ["/System", "/Volumes", "/private/var/vm", "/cores"]
+        where p == refused || p.hasPrefix(refused + "/") { return nil }
+        return p
+    }
+
+    /// Size of a path inside a mounted snapshot, in bytes (`du -sk`).
+    func snapshotPathSize(mountPoint: String, absolutePath: String) -> Int64? {
+        let result = runCommand("/usr/bin/du", ["-sk", mountPoint + absolutePath])
+        guard result.status == 0 else { return nil }
+        // du prints "<KB>\t<path>" — the first token is the size.
+        guard let first = result.output.split(
+                whereSeparator: { $0 == "\t" || $0 == " " || $0 == "\n" }).first,
+              let kb = Int64(first) else { return nil }
+        return kb * 1024
+    }
+
+    /// Free bytes on the Data volume (for the "is there room?" check).
+    func freeSpaceOnDataVolume() -> Int64? {
+        var fs = statfs()
+        guard statfs("/System/Volumes/Data", &fs) == 0 else { return nil }
+        return Int64(fs.f_bavail) * Int64(fs.f_bsize)
+    }
+
+    /// Size of a LIVE path in bytes (`du -sk`). Used for the honest
+    /// disk-space check before an in-place reset: the quarantine copy of
+    /// the current state costs about as much as the folder itself.
+    func livePathSize(_ absolutePath: String) -> Int64? {
+        let result = runCommand("/usr/bin/du", ["-sk", absolutePath])
+        guard result.status == 0 else { return nil }
+        guard let first = result.output.split(
+                whereSeparator: { $0 == "\t" || $0 == " " || $0 == "\n" }).first,
+              let kb = Int64(first) else { return nil }
+        return kb * 1024
+    }
+
+    /// True when the path CONTAINS this app's quarantine root — i.e. the
+    /// home folder itself or any of its ancestors (/Users, /). Resetting
+    /// such a folder would copy the tree into the quarantine that lives
+    /// INSIDE it — infinite recursion into itself — and would reset the
+    /// app's own live state underneath the running app. Rejected with a
+    /// clear hint instead.
+    func containsQuarantineRoot(_ path: String) -> Bool {
+        let q = quarantineRoot.path
+        return q == path || q.hasPrefix(path + "/")
+    }
+
+    /// Restores ONE folder or app from a snapshot — the "Ordner oder App
+    /// zurücksetzen …" feature (design 23.12./24.12., Marcel). `livePath`
+    /// is a Data-volume-absolute path (e.g. "/Applications/Foo.app"); the
+    /// same path exists inside the mounted snapshot, so the mapping is 1:1.
+    /// The restore ALWAYS happens in place (the folder is never moved —
+    /// renaming needs write access to the parent, which the user lacks for
+    /// root-owned dirs). The current state is copied into the quarantine
+    /// first, then the snapshot content is rsynced over it. If that swap
+    /// fails, the pre-restore state is rolled back automatically from the
+    /// quarantine; on success (or a successful rollback) the quarantine is
+    /// removed — no leftover per restore. Services are only stopped (and
+    /// health-checked) when the path touches a protected path.
+    func restorePath(from entry: SnapshotEntry,
+                     at livePath: String,
+                     dryRun: Bool = false,
+                     progress: @escaping (String) -> Void,
+                     completion: @escaping (BackupOutcome) -> Void) {
+        guard !isBusy else {
+            completion(.fail("busy"))
+            return
+        }
+        isBusy = true
+        queue.async { [weak self] in
+            guard let self else { return }
+            defer { self.isBusy = false }
+            let result = self.performPathRestore(entry: entry, livePath: livePath,
+                                                 dryRun: dryRun, progress: progress)
+            self.saveState()
+            DispatchQueue.main.async {
+                completion(result)
+            }
+        }
+    }
+
+    private func performPathRestore(entry: SnapshotEntry,
+                                    livePath: String,
+                                    dryRun: Bool,
+                                    progress: (String) -> Void) -> BackupOutcome {
+        // Refuse the home folder (or any ancestor): it contains this app's
+        // quarantine root, so a reset would copy/move a tree into its own
+        // quarantine (recursion) and reset the app's live state underneath
+        // the running app. Fail before mounting — nothing heavy happens.
+        guard !containsQuarantineRoot(livePath) else {
+            appendLog("path restore FAILED: refused (path contains the quarantine root): \(livePath)")
+            return .fail("the home folder cannot be reset as a whole")
+        }
+        // Mount first, while everything still runs — a mount failure must
+        // not take anything down.
+        guard let mountPoint = mountSnapshot(entry.name) else {
+            appendLog("path restore \(dryRun ? "dry-run " : "")FAILED: mount")
+            return .fail(lastMountDenied ? "mount_denied" : "mount")
+        }
+        defer { unmountSnapshot() }
+
+        let source = mountPoint + livePath
+        guard FileManager.default.fileExists(atPath: source) else {
+            appendLog("path restore \(dryRun ? "dry-run " : "")FAILED: not in snapshot: \(livePath)")
+            return .fail("not_in_snapshot")
+        }
+        var isDir: ObjCBool = false
+        FileManager.default.fileExists(atPath: source, isDirectory: &isDir)
+
+        // Dry run: the snapshot item exists and is reachable; nothing live
+        // is touched.
+        if dryRun {
+            appendLog("path restore dry-run OK: \(entry.name) path=\(livePath)")
+            return .ok(livePath)
+        }
+
+        let stamp = Int(Date().timeIntervalSince1970)
+        let workDir = quarantineRoot.appendingPathComponent("path-restore-\(stamp)")
+
+        // Services are only stopped when the path touches protected state —
+        // for an app bundle or a Homebrew directory everything keeps running.
+        let touchesProtected = protectedPaths().contains { p in
+            livePath == p.absolute || livePath.hasPrefix(p.absolute + "/")
+        }
+        if touchesProtected {
+            progress("stop")
+            appendLog("path restore: stopping services (\(livePath) touches protected state)")
+            stopServices()
+        }
+
+        // ALWAYS IN PLACE — the folder itself is never moved or renamed
+        // (design 23.12., Marcel): renaming a folder needs write access to
+        // its PARENT, which the user lacks for root-owned dirs like
+        // /Applications or /opt/homebrew (and the home folder must not be
+        // touched at all — it holds the quarantine). Writing INSIDE a folder
+        // only needs write access to the folder itself, which the user has
+        // for all of those. So: 1) copy the current state into the
+        // quarantine, 2) rsync the snapshot content over the live path.
+        // --delete makes it an exact rollback: files added after the
+        // snapshot are removed (kept in the quarantine until the operation
+        // finishes; on success the quarantine is dropped).
+        let liveExisted = FileManager.default.fileExists(atPath: livePath)
+        if liveExisted {
+            let quarantined = workDir.appendingPathComponent("quarantined")
+            do {
+                try FileManager.default.createDirectory(
+                    at: quarantined, withIntermediateDirectories: true)
+            } catch {
+                appendLog("path restore FAILED: quarantine copy: \(error.localizedDescription)")
+                if touchesProtected { startServices() }
+                return .fail("quarantine: \(error.localizedDescription)")
+            }
+            progress("quarantine")
+            let qSource = isDir.boolValue ? livePath + "/" : livePath
+            let qExcludes = isDir.boolValue ? socketExcludes(in: livePath) : []
+            let qResult = runCommand("/usr/bin/rsync",
+                ["-a"] + qExcludes + [qSource, quarantined.path + "/"])
+            guard qResult.status == 0 else {
+                let detail = qResult.output.trimmingCharacters(in: .whitespacesAndNewlines)
+                appendLog("path restore FAILED: quarantine copy: \(detail)")
+                if touchesProtected { startServices() }
+                return .fail("quarantine: \(detail)")
+            }
+            appendLog("path restore quarantine copy: \(livePath) -> \(quarantined.path)")
+        }
+
+        progress("swap:\(livePath)")
+        let swapResult = isDir.boolValue
+            ? runCommand("/usr/bin/rsync",
+                         ["-a", "--delete", source + "/", livePath + "/"])
+            : runCommand("/usr/bin/rsync", ["-a", source, livePath])
+        if swapResult.status != 0 {
+            let detail = swapResult.output.trimmingCharacters(in: .whitespacesAndNewlines)
+            appendLog("path restore FAILED: in-place swap: \(detail) — auto-rollback")
+            // Auto-rollback (design 24.12., Marcel): the swap left the
+            // folder partial — restore the pre-restore copy from the
+            // quarantine. If the rollback works the quarantine has served
+            // its purpose and is removed too; if it fails the quarantine
+            // is the last intact copy and must stay.
+            var rolledBack = false
+            if liveExisted {
+                let quarantined = workDir.appendingPathComponent("quarantined")
+                let rb = isDir.boolValue
+                    ? runCommand("/usr/bin/rsync",
+                                 ["-a", "--delete", quarantined.path + "/", livePath + "/"])
+                    : runCommand("/usr/bin/rsync",
+                                 ["-a",
+                                  quarantined.appendingPathComponent(
+                                      URL(fileURLWithPath: livePath).lastPathComponent).path,
+                                  livePath])
+                rolledBack = rb.status == 0
+                appendLog("path restore: auto-rollback \(rolledBack ? "OK" : "FAILED")")
+            } else {
+                // Nothing existed before — just remove the partial result.
+                if FileManager.default.fileExists(atPath: livePath) {
+                    rolledBack = (try? FileManager.default.removeItem(atPath: livePath)) != nil
+                } else {
+                    rolledBack = true
+                }
+                appendLog("path restore: auto-rollback (partial result removed): \(rolledBack)")
+            }
+            if touchesProtected { startServices() }
+            if rolledBack {
+                try? FileManager.default.removeItem(at: workDir)
+                appendLog("path restore: quarantine removed (\(workDir.lastPathComponent))")
+                return .fail("swap: \(detail) (auto-rollback succeeded — previous state restored)")
+            } else {
+                return .fail("swap: \(detail) (auto-rollback FAILED — previous state kept under \(workDir.path))")
+            }
+        }
+        appendLog("path restore restored in place: \(livePath)")
+
+        if touchesProtected {
+            progress("start")
+            appendLog("path restore: starting services")
+            startServices()
+            var healthy = healthCheck()
+            for _ in 0..<20 where !(healthy.gateway && healthy.splash) {
+                Thread.sleep(forTimeInterval: 3)
+                healthy = healthCheck()
+            }
+            guard healthy.gateway || healthy.splash else {
+                appendLog("path restore: health check failed (quarantine kept for safety)")
+                return .fail("health")
+            }
+        }
+
+        // Success (design 24.12., Marcel): the reset is done and verified,
+        // so the quarantine copy is removed — no leftover piles up per
+        // restore. pruneQuarantine still bounds any older leftovers (from
+        // failed rollbacks) to the most recent one.
+        try? FileManager.default.removeItem(at: workDir)
+        appendLog("path restore: quarantine removed (\(workDir.lastPathComponent))")
+        pruneQuarantine()
+        appendLog("path restore OK: \(entry.name) path=\(livePath)")
+        return .ok(livePath)
+    }
+
     /// Restores a state from a TAR archive exported by `export(…)` (the
     /// "Zustand sichern …" feature). The archive is verified, extracted into
     /// a staging dir while the system keeps running, then the same Phase-2
@@ -974,8 +1232,11 @@ final class BackupManager {
         DispatchQueue.main.async { completion(.ok(detail)) }
     }
 
-    /// Keeps only the 3 most recent quarantine directories (~21 GB worst
-    /// case at 7 GB per state — quarantine is disk space, not free safety).
+    /// Keeps only the most recent (1) quarantine directory — older ones are
+    /// removed. (Marcels Entscheidung 24.12.: „nur 1" — bewusst auch fürs
+    /// Full-Restore-Netz.) Only real directories count: a stray .DS_Store
+    /// must not take the "keep" slot. Path restores remove their own
+    /// quarantine on success, so they leave nothing behind.
     private func pruneQuarantine() {
         let fm = FileManager.default
         guard let items = try? fm.contentsOfDirectory(
@@ -983,11 +1244,15 @@ final class BackupManager {
             includingPropertiesForKeys: [.contentModificationDateKey]
         ) else { return }
         let dated = items.compactMap { url -> (URL, Date)? in
-            let date = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?
-                .contentModificationDate ?? Date.distantPast
-            return (url, date)
+            // Only count real quarantine DIRECTORIES — a stray .DS_Store or
+            // other file must not take the "keep" slot and cause the newest
+            // safety-net directory to be pruned.
+            let vals = try? url.resourceValues(forKeys: [.isDirectoryKey,
+                                                        .contentModificationDateKey])
+            guard let vals = vals, vals.isDirectory == true else { return nil }
+            return (url, vals.contentModificationDate ?? Date.distantPast)
         }.sorted { $0.1 > $1.1 }
-        for (dir, _) in dated.dropFirst(3) {
+        for (dir, _) in dated.dropFirst(1) {
             try? fm.removeItem(at: dir)
             appendLog("quarantine pruned: \(dir.lastPathComponent)")
         }

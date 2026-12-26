@@ -197,12 +197,26 @@ worst case.
 - **Last known good:** the anchor that last passed the health checks
   (gateway `running`, Splash server answering). The menu entry of the same
   name (last item in the Backup submenu) restores exactly that state.
+- **Reset folder or app …:** restores a single folder, app, or file
+  from a snapshot — pick the snapshot, then browse the snapshot directly
+  in a file dialog (Time Machine style; even deleted folders are still
+  visible). The selection is reset in place — the folder itself is never
+  moved. The current content goes to a temporary quarantine first
+  (`path-restore-<timestamp>`), then the snapshot state is rsynced over
+  it: an exact rollback, newer files are removed (they sit in the
+  quarantine until the operation ends). If the reset fails, the app
+  rolls back automatically; on success the quarantine is removed.
+  Services are only stopped when the path
+  touches a protected path. Excluded: the home folder and all ancestors
+  (they contain the quarantine — recursion), plus system paths and
+  external volumes. Headless: `--restore-path <path>`.
 - **Restore flow (two-phase):** phase 1 copies from the mounted snapshot
   into a staging directory while the system keeps running (no race with
   live writers like the Hermes desktop app). Phase 2: stop services →
   per path: move the current state to a quarantine
-  (`~/.splashbar-quarantine/restore-<timestamp>` — never deleted, the 3
-  most recent are kept) → swap the staged copy in with renames → start
+  (`~/.splashbar-quarantine/restore-<timestamp>`, kept as a rollback
+  path — only the most recent one remains) → swap the staged copy in
+  with renames → start
   services → health check (20 × 3 s). Downtime: seconds, not minutes. A
   failure rolls the affected path back from the quarantine.
 - **Permission:** mounting a snapshot requires Full Disk Access for
@@ -219,7 +233,8 @@ worst case.
   quarantine (`import-<timestamp>`), rollback and health check. The
   worst-case path: new disk, new Mac, no snapshots left.
 - **Headless CLI:** `SplashBar --status | --self-test | --snapshot |
-  --restore-dry | --check-update` (see README, "Hermes backup & restore").
+  --restore-dry | --restore-path <path> | --check-update` (see README,
+  "Hermes backup & restore").
 
 A Time Machine or other disk backup of `~/` remains a sensible third,
 Mac-independent level — the snapshots here live on the data volume.
