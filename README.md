@@ -110,13 +110,13 @@ backup/restore.
 
 - macOS 26.4+ (matching the Splash engine)
 - [Splash](https://github.com/incoai/splash) — **SplashBar ships with Splash
-  1.9.1 bundled**: the bundled version is the standard and runs straight from
+  1.9.2 bundled**: the bundled version is the standard and runs straight from
   the app bundle, no pre-install, no download, no network needed. Alternatively
   point it at a Splash already installed and running as the launchd agent
   `local.llm.splash`, or pick stable GitHub releases in the version menu —
   SplashBar manages those copies in `~/.splashbar/splash-versions` without
   touching your PATH
-- Each release ships **two DMG variants**: `SplashBar.dmg` bundles Splash 1.9.1
+- Each release ships **two DMG variants**: `SplashBar.dmg` bundles Splash 1.9.2
   (recommended — works offline right away) and `SplashBar-Lite.dmg` ships the
   app alone (~1 MB, no bundled runtime) for people who run Splash via
   Homebrew or their own agent; the Lite app downloads versions on demand

@@ -10,7 +10,7 @@ permissions:
 # Bundled Splash standard runtime — fetched at release time, never committed
 # (Resources/splash-versions/ is git-excluded; see .git/info/exclude).
 env:
-  SPLASH_BUNDLE_VERSION: "1.9.1"
+  SPLASH_BUNDLE_VERSION: "1.9.2"
 
 jobs:
   build-and-release:
@@ -84,48 +84,37 @@ jobs:
             SplashBar-Lite.dmg
             SplashBar-Lite.dmg.sha256
           body: |
-            **Neu in 1.4.8 — Ordner/App aus Snapshots zurücksetzen, sicherer Rollback**
+            **Neu in 1.4.9 — Splash 1.9.2 gebündelt (Performance-Update)**
 
-            - **Ordner oder App aus einem Snapshot zurücksetzen (neu):**
-              Neuer Menüpunkt „Ordner oder App zurücksetzen …" stellt
-              einzelne Ordner, Apps oder Dateien aus einem APFS-Snapshot
-              wieder her. Snapshot wählen, dann Time-Machine-artig direkt
-              im Snapshot durchblättern — auch schon gelöschte Ordner
-              sind noch sichtbar und wählbar.
-            - **Reset an Ort und Stelle, exakter Rollback:** Der Ordner
-              selbst wird nie verschoben; der aktuelle Zustand wird
-              vorher in eine temporäre Quarantäne gesichert, dann der
-              Snapshot-Stand darübergespielt. Auch neuere Dateien
-              entfallen (exakter Rollback).
-            - **Auto-Rückwicklung bei Fehlern:** Scheitert der Reset,
-              rollt die App automatisch aus der Quarantäne zurück; bei
-              Erfolg wird die Quarantäne wieder entfernt — es bleibt
-              nichts liegen.
-            - **Versteckte Dateien sichtbar:** Der Snapshot-Browser zeigt
-              Dotfiles (.ssh, .zshrc, .cache) standardmäßig — kein
-              Cmd+Shift+. mehr nötig. Der Home-Ordner ist als Ganzes
-              ausgeschlossen (Recursion-Schutz).
+            - **Splash-Runtime auf 1.9.2 aktualisiert:** Die gebündelte
+              Standard-Version ist jetzt Splash 1.9.2 — ein reines
+              Performance-Release ohne Änderungen am Modell-Katalog.
+            - **Deutlich schneller:** Qwen4-Prefill bis zu 43 % schneller
+              bei 128K auf der M5 Max (medianer TTFT von 1,3 s auf 0,55 s
+              bei vier parallelen Anfragen); Muse Glimmer 1.5 generiert
+              Code 42 % schneller als 1.9.1.
+            - **Weniger Speicher:** Muse Glimmer verbraucht mit Meta's
+              INT4-GGUF 1,3 GB weniger Memory.
+            - **Neuer Default `--activations auto`:** selektives INT8 ab
+              M5 (gemessener Qualitäts-Unterschied vernachlässigbar);
+              Decode-Regression-Fix für Q6_K/Q3_K/NVFP4 auf M3/M4.
 
             ---
 
-            **What's new in 1.4.8 — reset a folder/app from snapshots, safe rollback**
+            **What's new in 1.4.9 — Splash 1.9.2 bundled (performance update)**
 
-            - **Reset a folder or app from a snapshot (new):** New menu
-              item "Reset folder or app …" restores individual folders,
-              apps, or files from an APFS snapshot. Pick the snapshot,
-              then browse it directly, Time Machine style — even
-              already-deleted folders stay visible and selectable.
-            - **In-place reset, exact rollback:** The folder itself is
-              never moved; the current state is saved to a temporary
-              quarantine first, then the snapshot state is rsynced over
-              it. Newer files are removed too (exact rollback).
-            - **Auto-recovery on failures:** If the reset fails, the app
-              rolls back automatically from the quarantine; on success
-              the quarantine is removed — nothing is left behind.
-            - **Hidden files visible:** The snapshot browser shows
-              dotfiles (.ssh, .zshrc, .cache) by default — no Cmd+Shift+.
-              toggle needed. The home folder is excluded as a whole
-              (recursion protection).
+            - **Splash runtime updated to 1.9.2:** the bundled standard
+              version is now Splash 1.9.2 — a pure performance release with
+              no model-catalog changes.
+            - **Noticeably faster:** Qwen4 prefill up to 43 % faster at 128K
+              on the M5 Max (median TTFT from 1.3 s to 0.55 s with four
+              concurrent requests); Muse Glimmer 1.5 generates code 42 %
+              faster than 1.9.1.
+            - **Less memory:** Muse Glimmer uses 1.3 GB less memory with
+              Meta's INT4 GGUF.
+            - **New default `--activations auto`:** selective INT8 from M5
+              up (measured quality difference negligible); decode regression
+              fix for Q6_K/Q3_K/NVFP4 on M3/M4.
 
             **Install:** open the DMG and drag **SplashBar** into
             **Applications**. Unsure which variant? Take the standard
@@ -136,7 +125,7 @@ jobs:
             first time. Right-click the app in Applications → **Open** →
             confirm once; from then on it starts normally.
 
-            Requires **macOS 26.4+**. The standard Splash 1.9.1 runtime
+            Requires **macOS 26.4+**. The standard Splash 1.9.2 runtime
             is bundled — no separate Splash installation needed.
             Additional versions stay optional downloads in the app's
             version menu.
