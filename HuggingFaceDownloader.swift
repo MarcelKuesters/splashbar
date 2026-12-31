@@ -464,6 +464,11 @@ let draftFamilyOverrides: [String: String] = [
     // the default incoai/<family>-DFlash2 resolves it correctly. A stale
     // RadixArk override here would point offline downloads and the backup's
     // draft-cache scope at a repo the engine no longer uses.
+    // AtomicChat's Qwen4 uncensored edit keeps the qwen4exp architecture, so
+    // the engine reports family Qwen4 — but familyName(of:) would derive
+    // "Qwen4-35B-A3B-Uncensored" from the repo name and send the draft
+    // resolver to a nonexistent incoai/Qwen4-35B-A3B-Uncensored-DFlash2.
+    "Qwen4-35B-A3B-Uncensored": "Qwen4-35B-A3B",
 ]
 
 /// The draft repository ID Splash resolves for a model ID's family: the

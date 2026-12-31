@@ -380,9 +380,20 @@ func localModels(in rootPath: String, source: String) -> [LocalModel] {
                         // Vision projectors ("…-mmproj-BF16.gguf") are not
                         // quant variants; Splash excludes them from target
                         // selection, so they must not become :VARIANT ids.
+                        // LoRA adapters ("…-Uncensored-LoRA.gguf", "…-Repair-
+                        // LoRA.gguf") are companions beside a model, never
+                        // standalone targets — skip them like mmproj.
                         guard stem.lowercased().contains("mmproj") == false,
+                              stem.lowercased().contains("lora") == false,
                               stem.hasPrefix(base + "-") else { continue }
-                        let variant = String(stem.dropFirst(base.count + 1))
+                        var variant = String(stem.dropFirst(base.count + 1))
+                        // Split parts ("…-AD-Q4_K_M-00001-of-00002") are one
+                        // variant across numbered shards; without collapsing
+                        // the suffix every shard becomes its own :VARIANT id
+                        // and the picker lists the same model once per part.
+                        if let range = variant.range(of: #"-\d+-of-\d+$"#, options: .regularExpression) {
+                            variant = String(variant[..<range.lowerBound])
+                        }
                         guard !variant.isEmpty else { continue }
                         add("\(components[0])/\(repoName):\(variant)")
                     }

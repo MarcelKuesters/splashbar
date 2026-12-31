@@ -47,6 +47,20 @@ struct ModelCatalog {
                   memoryGB: 16, downloadGB: 29,
                   aboutKey: "model.about.newest", isMLX: false),
 
+            // Qwen4-35B-A3B-Uncensored (AtomicChat) — directional-ablation
+            // edit of Qwen4-35B-A3B (qwen4exp architecture, so the engine
+            // reports family Qwen4 and the draft rides incoai/Qwen4-35B-A3B-
+            // DFlash2 — see draftFamilyOverrides). Root-level split GGUFs:
+            // the downloader's contains(variant) match picks both shards of
+            // a quant. Sizes follow the repo card's Mac table: 36 GB ->
+            // AD-Q4_K_M (38.58 + 0.9 mmproj + 0.8 draft), 24 GB -> AD-IQ2_XS.
+            Entry(id: "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF:AD-Q4_K_M", name: "Qwen4-35B-A3B-Uncensored",
+                  memoryGB: 36, downloadGB: 40,
+                  aboutKey: "model.about.uncensored", isMLX: false),
+            Entry(id: "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF:AD-IQ2_XS", name: "Qwen4-35B-A3B-Uncensored",
+                  memoryGB: 24, downloadGB: 26,
+                  aboutKey: "model.about.uncensored", isMLX: false),
+
             // Qwen3.6-35B-A3B — Fast all-rounder
             Entry(id: "unsloth/Qwen3.6-35B-A3B-GGUF:UD-Q4_K_M", name: "Qwen3.6-35B-A3B",
                   memoryGB: 36, downloadGB: 24,

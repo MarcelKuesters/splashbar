@@ -67,8 +67,11 @@ mehr dümmer erledigt als nötig. :-)
   legt es im Standard-Hub-Cache ab, wo Splash es auch offline findet.
   Der Katalog führt Qwen4-35B-A3B (1M-Kontext) mit Ordner-Split-Paketen
   inklusive — dafür leitet der Modell-Picker die `:VARIANT`-IDs auch aus
-  Snapshot-Unterordnern ab. Download-Sitzungen ignorieren den URL-Cache:
-  eine abgebrochene Übertragung vergiftet nicht mehr die Wiederholungen.
+  Snapshot-Unterordnern ab. Jenseits des TSV-Spiegels listet er außerdem
+  Qwen4-35B-A3B-Uncensored (AtomicChat-Edit von Qwen4) mit Root-Level-
+  Split-Shards; der Picker schneidet deren Split-Suffix aus dem
+  Dateinamen. Download-Sitzungen ignorieren den URL-Cache: eine abgebrochene
+  Übertragung vergiftet nicht mehr die Wiederholungen.
 - Wählt die Modell-ID für `splash serve --model`
 - Wählt die Kontextgröße für `splash serve --max-context` (Auto = das native Fenster des Modells)
 - Übergibt optional API-Schlüssel und erlaubten Host an den Server

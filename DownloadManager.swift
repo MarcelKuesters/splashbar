@@ -164,7 +164,19 @@ class DownloadManager {
                 let ggufs = repoInfo.files.filter { $0.hasSuffix(".gguf") }
                 var selected = ggufs
                 if let variant = quantVariant(of: entry.id) {
-                    let matching = ggufs.filter { $0.contains(variant) }
+                    // A variant's files live either in a folder named after the
+                    // variant (unsloth's split layout) or at the snapshot ROOT
+                    // with the variant in the filename (AtomicChat's root-level
+                    // splits, single-file variants). Nested folders that merely
+                    // CONTAIN the variant string — recompute-20261205/'s
+                    // same-quant re-build, ple-shards/ — are OTHER builds and
+                    // must not join the package; the plain substring match
+                    // once doubled an AtomicChat download from 39 to 73 GB.
+                    let matching = ggufs.filter { path in
+                        if path.hasPrefix(variant + "/") { return true }
+                        if path.contains("/") { return false }
+                        return path.contains(variant)
+                    }
                     if !matching.isEmpty { selected = matching }
                 }
                 // Splash picks the projector by its header and prefers
