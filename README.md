@@ -22,6 +22,11 @@ seven languages (de, en, fr, es, ja, zh, ru).
 
 ![The SplashBar menu](docs/menu.png)
 
+With a model selected, the header line shows which variant is loaded or
+parked in idle state (here: the uncensored Qwen4 edit, idle at ~0.7 GB):
+
+![The SplashBar menu with a selected model](docs/menu-uncensored.png)
+
 ## Why SplashBar exists at all
 
 SplashBar grew out of daily work with the **Hermes agent** — built to form a
