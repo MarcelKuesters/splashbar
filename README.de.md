@@ -24,6 +24,12 @@ Systemsprache und sind in sieben Sprachen lokalisiert (de, en, fr, es, ja, zh, r
 
 ![Das SplashBar-Menü](docs/menu.png)
 
+Mit gewähltem Modell zeigt die Kopfzeile, welche Variante geladen ist oder
+im Ruhezustand liegt (hier: die unzensierte Qwen4-Bearbeitung, idle bei
+~0,7 GB):
+
+![Das SplashBar-Menü mit gewähltem Modell](docs/menu-uncensored.png)
+
 ## Warum es SplashBar überhaupt gibt
 
 SplashBar ist aus der täglichen Arbeit mit dem **Hermes-Agenten** entstanden —
