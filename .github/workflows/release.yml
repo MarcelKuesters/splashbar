@@ -84,37 +84,38 @@ jobs:
             SplashBar-Lite.dmg
             SplashBar-Lite.dmg.sha256
           body: |
-            **Neu in 1.4.9 — Splash 1.9.2 gebündelt (Performance-Update)**
+            **Neu in 1.4.10 — Uncensored-Modelle im Katalog + Picker-Fixes**
 
-            - **Splash-Runtime auf 1.9.2 aktualisiert:** Die gebündelte
-              Standard-Version ist jetzt Splash 1.9.2 — ein reines
-              Performance-Release ohne Änderungen am Modell-Katalog.
-            - **Deutlich schneller:** Qwen4-Prefill bis zu 43 % schneller
-              bei 128K auf der M5 Max (medianer TTFT von 1,3 s auf 0,55 s
-              bei vier parallelen Anfragen); Muse Glimmer 1.5 generiert
-              Code 42 % schneller als 1.9.1.
-            - **Weniger Speicher:** Muse Glimmer verbraucht mit Meta's
-              INT4-GGUF 1,3 GB weniger Memory.
-            - **Neuer Default `--activations auto`:** selektives INT8 ab
-              M5 (gemessener Qualitäts-Unterschied vernachlässigbar);
-              Decode-Regression-Fix für Q6_K/Q3_K/NVFP4 auf M3/M4.
+            - **Qwen4-35B-A3B-Uncensored (AtomicChat) im Download-Katalog:** die
+              Directional-Ablation-Bearbeitung von Qwen4 lässt sich jetzt direkt aus
+              der App laden — für 36-GB-Macs die AD-Q4_K_M-Variante (~40 GB inkl.
+              mmproj + Draft), für 24-GB-Macs AD-IQ2_XS. Root-Level-Split-Shards und
+              der DFlash2-Draft der Qwen4-Familie werden korrekt aufgelöst.
+            - **Modell-Picker repariert:** Split-Shards (-00001-of-00002) kollabieren
+              jetzt zu einer einzigen sauberen Varianten-ID statt eines Eintrags pro
+              Shard; LoRA-Adapter-Dateien werden wie mmproj-Projectoren übersprungen.
+            - **Download-Auswahl gehärtet:** verschachtelte Alternativ-Builds (z. B.
+              recompute-Ordner mit gleichem Quant-Namen) landen nicht mehr versehentlich
+              im Paket — so war ein AtomicChat-Download sonst 73 GB statt 40 GB groß.
+            - Docs in README ×2 und SETTINGS ×2 (de/en) nachgezogen.
 
             ---
 
-            **What's new in 1.4.9 — Splash 1.9.2 bundled (performance update)**
+            **What's new in 1.4.10 — uncensored models in the catalog + picker fixes**
 
-            - **Splash runtime updated to 1.9.2:** the bundled standard
-              version is now Splash 1.9.2 — a pure performance release with
-              no model-catalog changes.
-            - **Noticeably faster:** Qwen4 prefill up to 43 % faster at 128K
-              on the M5 Max (median TTFT from 1.3 s to 0.55 s with four
-              concurrent requests); Muse Glimmer 1.5 generates code 42 %
-              faster than 1.9.1.
-            - **Less memory:** Muse Glimmer uses 1.3 GB less memory with
-              Meta's INT4 GGUF.
-            - **New default `--activations auto`:** selective INT8 from M5
-              up (measured quality difference negligible); decode regression
-              fix for Q6_K/Q3_K/NVFP4 on M3/M4.
+            - **Qwen4-35B-A3B-Uncensored (AtomicChat) in the download catalog:** the
+              directional-ablation edit of Qwen4 can now be fetched straight from the
+              app — the AD-Q4_K_M variant for 36 GB Macs (~40 GB incl. mmproj +
+              draft), AD-IQ2_XS for 24 GB Macs. Root-level split shards and the Qwen4
+              family's DFlash2 draft resolve correctly.
+            - **Model picker fixed:** split shards (-00001-of-00002) collapse into a
+              single clean variant id instead of one entry per shard; LoRA adapter
+              files are skipped like mmproj projectors.
+            - **Download selection hardened:** nested alternate builds that merely
+              contain the variant string (recompute folders) no longer sneak into the
+              package — an AtomicChat download would otherwise have been 73 GB
+              instead of 40 GB.
+            - Docs synced in README ×2 and SETTINGS ×2 (de/en).
 
             **Install:** open the DMG and drag **SplashBar** into
             **Applications**. Unsure which variant? Take the standard
