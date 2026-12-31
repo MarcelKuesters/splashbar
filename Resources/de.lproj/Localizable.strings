@@ -191,6 +191,7 @@ Der Vorgang läuft; bitte warte, bis er abgeschlossen ist.";
 "model.about.multimodal" = "Bilder, 1M-Token-Kontext";
 "model.about.agentic" = "Agenticer Allrounder";
 "model.about.agentsmallest" = "Agentic, kleinster Download";
+"model.about.uncensored" = "Unzensierte Qwen4-Variante — ablehnt seltener als das Original";
 
 // Deleting an installed model ("..." menu)
 "download.delete" = "Löschen …";

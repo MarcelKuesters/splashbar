@@ -85,7 +85,7 @@ Der Menüeintrag öffnet ein eigenes Download-Fenster — kein Teil der
 Einstellungen — mit dem Katalog der unterstützten GGUF-Modelle
 (Qwen4-35B-A3B, Qwen3.6-35B-A3B, Qwen3.8-27B, Muse-Glimmer-1.5-30B,
 Inkling-2-Mini, Ternary-Bonsai-2.5-27B — Spiegel der
-suggested-models.tsv von Splash 1.9.2). Jede Zeile
+suggested-models.tsv von Splash 1.9.2, ergänzt um Qwen4-35B-A3B-Uncensored (AtomicChat-Edit von Qwen4, Root-Level-Split-Shards)). Jede Zeile
 nennt Downloadgröße und RAM-Bedarf; pro Modell wählt der Katalog 
 die Variante, die zum Arbeitsspeicher des Macs passt.
 

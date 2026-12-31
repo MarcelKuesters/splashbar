@@ -62,8 +62,11 @@ that, with Qwen4-35B-A3B, is no longer too dumb to handle my daily tasks. :-)
   incoai) and places it in the standard Hub cache, where Splash finds it
   even offline. The catalog ships Qwen4-35B-A3B (1M-token context) with
   folder-split packages; the model picker derives `:VARIANT` ids from
-  snapshot subfolders as well. Download sessions ignore the URL cache:
-  an interrupted transfer no longer poisons its retries.
+  snapshot subfolders as well. Beyond the TSV mirror it lists
+  Qwen4-35B-A3B-Uncensored (AtomicChat's edit of Qwen4) with root-level
+  split shards; the picker collapses the split suffix from their file
+  names. Download sessions ignore the URL cache: an interrupted transfer
+  no longer poisons its retries.
 - Selects the model ID passed to `splash serve --model`
 - Chooses the context size passed to `splash serve --max-context` (auto = the model's native window)
 - Optionally passes an API key and an allowed host to the server
