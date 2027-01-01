@@ -84,38 +84,45 @@ jobs:
             SplashBar-Lite.dmg
             SplashBar-Lite.dmg.sha256
           body: |
-            **Neu in 1.4.10 — Uncensored-Modelle im Katalog + Picker-Fixes**
+            **Neu in 1.4.11 — Settings-Save behält externe Serve-Argumente bei**
 
-            - **Qwen4-35B-A3B-Uncensored (AtomicChat) im Download-Katalog:** die
-              Directional-Ablation-Bearbeitung von Qwen4 lässt sich jetzt direkt aus
-              der App laden — für 36-GB-Macs die AD-Q4_K_M-Variante (~40 GB inkl.
-              mmproj + Draft), für 24-GB-Macs AD-IQ2_XS. Root-Level-Split-Shards und
-              der DFlash2-Draft der Qwen4-Familie werden korrekt aufgelöst.
-            - **Modell-Picker repariert:** Split-Shards (-00001-of-00002) kollabieren
-              jetzt zu einer einzigen sauberen Varianten-ID statt eines Eintrags pro
-              Shard; LoRA-Adapter-Dateien werden wie mmproj-Projectoren übersprungen.
-            - **Download-Auswahl gehärtet:** verschachtelte Alternativ-Builds (z. B.
-              recompute-Ordner mit gleichem Quant-Namen) landen nicht mehr versehentlich
-              im Paket — so war ein AtomicChat-Download sonst 73 GB statt 40 GB groß.
-            - Docs in README ×2 und SETTINGS ×2 (de/en) nachgezogen.
+            - **Behoben: der Settings-Save überschrieb externe Konfiguration.** Ein
+              Speichern der Einstellungen (z. B. ein Modellwechsel) schrieb
+              `--host` und `--allowed-host` unbedingt aus den App-Einstellungen in
+              die LaunchAgent-plist und entfernte das `--api-key`-Flag, sobald das
+              App-Key-Feld leer war. Ein extern gepflegter LAN-Bind
+              (`--host 0.0.0.0`, z. B. für Rechner im Netzwerk) und ein per Hand
+              gesetzter API-Key überlebten den Save nicht — der Server band danach
+              nur noch 127.0.0.1, ohne Key.
+            - **Neue Regel: geschrieben wird nur, was dieser Save geändert hat.**
+              `--host` und `--allowed-host` werden nur bei echter Änderung (oder
+              wenn das Flag fehlt) neu geschrieben; ein leerer App-Key zerstört
+              einen vorhandenen Key-Träger (Flag oder Env) nicht mehr. Wird das
+              App-Key-Feld dagegen gesetzt, wandert der Key wie vorgesehen in den
+              Env-Träger (`SPLASH_API_KEY`) und das Flag entfällt.
+            - Verifikation: 9 Harness-Szenarien gegen die reale Speicher-Funktion
+              (Stomp-Reproduktion, Key-Migration, ältere Engine-Version,
+              Port-Änderung).
 
             ---
 
-            **What's new in 1.4.10 — uncensored models in the catalog + picker fixes**
+            **What's new in 1.4.11 — settings-save keeps externally maintained serve arguments**
 
-            - **Qwen4-35B-A3B-Uncensored (AtomicChat) in the download catalog:** the
-              directional-ablation edit of Qwen4 can now be fetched straight from the
-              app — the AD-Q4_K_M variant for 36 GB Macs (~40 GB incl. mmproj +
-              draft), AD-IQ2_XS for 24 GB Macs. Root-level split shards and the Qwen4
-              family's DFlash2 draft resolve correctly.
-            - **Model picker fixed:** split shards (-00001-of-00002) collapse into a
-              single clean variant id instead of one entry per shard; LoRA adapter
-              files are skipped like mmproj projectors.
-            - **Download selection hardened:** nested alternate builds that merely
-              contain the variant string (recompute folders) no longer sneak into the
-              package — an AtomicChat download would otherwise have been 73 GB
-              instead of 40 GB.
-            - Docs synced in README ×2 and SETTINGS ×2 (de/en).
+            - **Fixed: the settings-save overwrote external configuration.** Saving
+              settings (e.g. a model switch) unconditionally rewrote `--host` and
+              `--allowed-host` from the app settings into the LaunchAgent plist and
+              removed the `--api-key` flag whenever the app's key field was empty.
+              An externally maintained LAN bind (`--host 0.0.0.0`, e.g. for machines
+              on the network) and a hand-set API key did not survive the save — the
+              server then bound 127.0.0.1 only, without a key.
+            - **New rule: only what THIS save changed gets written.** `--host` and
+              `--allowed-host` are rewritten only on an actual change (or when the
+              flag is absent); an empty app key no longer destroys an existing key
+              carrier (flag or env). Setting the app's key field instead migrates
+              the key into the env carrier (`SPLASH_API_KEY`) and drops the flag,
+              as before.
+            - Verification: 9 harness scenarios against the real save function
+              (stomp reproduction, key migration, older engine version, port change).
 
             **Install:** open the DMG and drag **SplashBar** into
             **Applications**. Unsure which variant? Take the standard
