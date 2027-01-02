@@ -250,7 +250,7 @@ L'opération est en cours ; veuillez attendre qu'elle soit terminée.";
 Pour corriger :
 1. Ouvrez Réglages Système
 2. Confidentialité et sécurité → Accès complet au disque
-3. Désactivez puis réactivez SplashBar (saisissez votre mot de passe)
+3. Retirez SplashBar de la liste puis rajoutez-le avec + — dans l’invite, choisissez « Ignorer les protections du système » (et non « Choisir un dossier » ; le montage des instantanés exige l’accès complet) et saisissez votre mot de passe
 4. Quittez et relancez SplashBar
 
 Relancez ensuite simplement la restauration.";
@@ -263,7 +263,7 @@ Relancez ensuite simplement la restauration.";
 Pour corriger :
 1. Ouvrez Réglages Système
 2. Confidentialité et sécurité → Accès complet au disque
-3. Désactivez puis réactivez SplashBar (saisissez votre mot de passe)
+3. Retirez SplashBar de la liste puis rajoutez-le avec + — dans l’invite, choisissez « Ignorer les protections du système » (et non « Choisir un dossier » ; le montage des instantanés exige l’accès complet) et saisissez votre mot de passe
 4. Quittez et relancez SplashBar
 
 Ensuite, réactivez les instantanés automatiques — l’auto-test sera relancé automatiquement.";

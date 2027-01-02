@@ -194,6 +194,13 @@ Klartext-Einstellungsdatei) und wird app-intern als HTTP-Header gesetzt —
 er erscheint nie in einer Kommandozeile, wo andere Prozesse ihn per `ps`
 lesen könnten.
 
+Ein Speichern der Einstellungen überschreibt externe Pflege nicht (ab 1.4.11):
+`--host`, `--allowed-host` und der Key-Träger werden nur bei echter Änderung
+neu geschrieben. Ist der Key dagegen nur in der LaunchAgent-plist gepflegt und
+das App-Feld leer, probe'd die App zunächst ohne Key — der Statuspunkt wird
+orange, obwohl der Server läuft; einmalig Key ins App-Feld eintragen, dann
+sendet der Health-Check ihn als `x-api-key`-Header mit.
+
 Die Modell-Liste durchsucht den von Splash genutzten Hugging-Face-Cache
 (`HF_HUB_CACHE`, `HF_HOME/hub` oder `~/.cache/huggingface/hub`) sowie
 LM-Studios Modell-Ordner `~/.lmstudio/models`. Einen zusätzlichen Ordner kannst du

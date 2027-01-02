@@ -250,7 +250,7 @@ La operación está en curso; espera a que termine.";
 Cómo solucionarlo:
 1. Abre Ajustes del Sistema
 2. Privacidad y seguridad → Acceso total al disco
-3. Desactiva y vuelve a activar SplashBar (introduce tu contraseña)
+3. Elimina SplashBar de la lista y vuélvelo a añadir con + — en el aviso elige «Omitir las protecciones del sistema» (no «Elegir carpetas»; montar las instantáneas necesita el acceso completo) e introduce tu contraseña
 4. Cierra y vuelve a abrir SplashBar
 
 Después simplemente inicia la restauración de nuevo.";
@@ -263,7 +263,7 @@ Después simplemente inicia la restauración de nuevo.";
 Cómo solucionarlo:
 1. Abre Ajustes del Sistema
 2. Privacidad y seguridad → Acceso completo al disco
-3. Desactiva y vuelve a activar SplashBar (introduce tu contraseña)
+3. Elimina SplashBar de la lista y vuélvelo a añadir con + — en el aviso elige «Omitir las protecciones del sistema» (no «Elegir carpetas»; montar las instantáneas necesita el acceso completo) e introduce tu contraseña
 4. Cierra y vuelve a abrir SplashBar
 
 Después, activa de nuevo las instantáneas automáticas — la auto-prueba se ejecutará otra vez automáticamente.";

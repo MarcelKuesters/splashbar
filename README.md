@@ -189,6 +189,13 @@ stored encrypted in the macOS Keychain (not the plaintext settings file) and
 is sent as an HTTP header from inside the app — it never appears in a command
 line where other processes could read it with `ps`.
 
+Saving settings no longer clobbers hand-maintained configuration (since
+1.4.11): `--host`, `--allowed-host` and the key carrier are only rewritten
+on a real change. If the key lives only in the LaunchAgent plist and the
+app's field is empty, the app probes without it first — the status dot turns
+orange even though the server runs; enter the key in the app field once and
+the health check sends it as an `x-api-key` header.
+
 The model list scans the Hugging Face cache used by Splash (`HF_HUB_CACHE`,
 `HF_HOME/hub`, or `~/.cache/huggingface/hub`) and LM Studio's
 `~/.lmstudio/models` folder. An optional additional folder can be entered in

@@ -2362,13 +2362,20 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             arguments += ["--port", port]
         }
 
+        // Only rewrite --host when THIS save changed the URL's host (or the
+        // flag is absent): an argument an external tool maintains (e.g. a
+        // hand-added "--host 0.0.0.0" for LAN serving) must survive a model
+        // switch, which saves every other setting unchanged.
         let host = String(updatedSettings.serverURL.host() ?? "127.0.0.1")
-        if let index = arguments.firstIndex(of: "--host"), arguments.indices.contains(index + 1) {
-            arguments[index + 1] = host
-        } else if let index = arguments.firstIndex(where: { $0.hasPrefix("--host=") }) {
-            arguments[index] = "--host=\(host)"
-        } else {
-            arguments += ["--host", host]
+        let hostChanged = host != (previousSettings.serverURL.host() ?? "127.0.0.1")
+        if hostChanged || argumentValue("--host", in: arguments) == nil {
+            if let index = arguments.firstIndex(of: "--host"), arguments.indices.contains(index + 1) {
+                arguments[index + 1] = host
+            } else if let index = arguments.firstIndex(where: { $0.hasPrefix("--host=") }) {
+                arguments[index] = "--host=\(host)"
+            } else {
+                arguments += ["--host", host]
+            }
         }
 
         // A cleared model field leaves any existing --model argument untouched.
@@ -2402,26 +2409,38 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Optional serve arguments: written only when the user entered a
         // value, removed entirely when the field is empty.
         // API key: Splash 1.8.0+ takes it from the SPLASH_API_KEY environment
-        // variable (invisible in ps) instead of the --api-key command-line
-        // flag; whichever form is NOT in use is removed so a previous
-        // configuration leaves no trace.
-        if splashVersionTakesEnvAPIKey(updatedSettings.selectedVersion) {
-            var keyEnvironment = plist["EnvironmentVariables"] as? [String: String] ?? [:]
-            if updatedSettings.apiKey.isEmpty {
-                keyEnvironment.removeValue(forKey: "SPLASH_API_KEY")
-            } else {
-                keyEnvironment["SPLASH_API_KEY"] = updatedSettings.apiKey
-            }
-            plist["EnvironmentVariables"] = keyEnvironment
-            removeServeArgument("--api-key", from: &arguments)
-        } else {
-            upsertServeArgument("--api-key", updatedSettings.apiKey, into: &arguments)
-            if var keyEnvironment = plist["EnvironmentVariables"] as? [String: String] {
-                keyEnvironment.removeValue(forKey: "SPLASH_API_KEY")
+        // variable (invisible in ps) instead of the --api-key flag; whichever
+        // form is NOT in use is removed so a previous configuration leaves no
+        // trace. Exception: an EMPTY app field must not destroy a carrier the
+        // plist already holds — a key maintained externally (hand-added flag
+        // for LAN serving) survives a model switch. Trade-off: a key once set
+        // in the app and later cleared also survives, since the two carriers
+        // are indistinguishable from here.
+        let plistCarriesAPIKey = argumentValue("--api-key", in: arguments) != nil
+            || (plist["EnvironmentVariables"] as? [String: String])?["SPLASH_API_KEY"] != nil
+        if !updatedSettings.apiKey.isEmpty || !plistCarriesAPIKey {
+            if splashVersionTakesEnvAPIKey(updatedSettings.selectedVersion) {
+                var keyEnvironment = plist["EnvironmentVariables"] as? [String: String] ?? [:]
+                if updatedSettings.apiKey.isEmpty {
+                    keyEnvironment.removeValue(forKey: "SPLASH_API_KEY")
+                } else {
+                    keyEnvironment["SPLASH_API_KEY"] = updatedSettings.apiKey
+                }
                 plist["EnvironmentVariables"] = keyEnvironment
+                removeServeArgument("--api-key", from: &arguments)
+            } else {
+                upsertServeArgument("--api-key", updatedSettings.apiKey, into: &arguments)
+                if var keyEnvironment = plist["EnvironmentVariables"] as? [String: String] {
+                    keyEnvironment.removeValue(forKey: "SPLASH_API_KEY")
+                    plist["EnvironmentVariables"] = keyEnvironment
+                }
             }
         }
-        upsertServeArgument("--allowed-host", updatedSettings.allowedHost, into: &arguments)
+        // allowed-host: same keep-what-this-save-didn't-change principle.
+        if updatedSettings.allowedHost != previousSettings.allowedHost
+            || argumentValue("--allowed-host", in: arguments) == nil {
+            upsertServeArgument("--allowed-host", updatedSettings.allowedHost, into: &arguments)
+        }
 
         plist["Label"] = updatedSettings.launchdLabel
         plist["ProgramArguments"] = arguments

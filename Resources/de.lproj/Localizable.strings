@@ -254,7 +254,7 @@ Der Vorgang läuft; bitte warte, bis er abgeschlossen ist.";
 So behebst du es:
 1. Systemeinstellungen öffnen
 2. Datenschutz & Sicherheit → Festplattenvollzugriff
-3. SplashBar ausschalten und wieder einschalten (Passwort eingeben)
+3. SplashBar aus der Liste entfernen und über + neu hinzufügen — im Fragebogen „Schutzfunktionen des Systems umgehen“ wählen (nicht „Ordner auswählen“; das Mounten der Snapshots braucht den vollständigen Zugriff), Passwort eingeben
 4. SplashBar beenden und neu starten
 
 Danach die Wiederherstellung einfach noch einmal starten.";
@@ -267,7 +267,7 @@ Danach die Wiederherstellung einfach noch einmal starten.";
 So behebst du es:
 1. Systemeinstellungen öffnen
 2. Datenschutz & Sicherheit → Festplattenvollzugriff
-3. SplashBar ausschalten und wieder einschalten (Passwort eingeben)
+3. SplashBar aus der Liste entfernen und über + neu hinzufügen — im Fragebogen „Schutzfunktionen des Systems umgehen“ wählen (nicht „Ordner auswählen“; das Mounten der Snapshots braucht den vollständigen Zugriff), Passwort eingeben
 4. SplashBar beenden und neu starten
 
 Danach die Autosnapshots erneut aktivieren — der Selbsttest läuft dann automatisch noch einmal.";

@@ -129,6 +129,13 @@ with a key you care about. **Exception:** the API key itself lives
 encrypted in the Keychain; only the `--api-key` reference in the plist
 is plain text (see above).
 
+**Externally maintained key:** When the key is written into the LaunchAgent
+plist by hand (e.g. after a LAN move) but the app's field is empty, the app
+probes without it first — the server answers 401 and the status dot turns
+orange even though the server runs fine. Fix: enter the key in the app field
+once. Since 1.4.11 an externally maintained key carrier (flag or env) also
+survives saving settings — only what the save actually changed is rewritten.
+
 ## 6. Monitoring — "what does the dot color mean?"
 
 | Setting | Default | What it does |
@@ -168,9 +175,13 @@ Save → validate everything → ① app settings into UserDefaults
   setting is off, and patches the splash agent's `RunAtLoad` to match it)
 - **Server launch configuration**: the LaunchAgent plist from group 3 — the
   source of truth for how `splash serve` is started. Editing the plist by hand
-  works for most keys, but the next "Save" in the app overwrites it from the
-  stored settings — and `RunAtLoad` is re-synced with the launch-at-login
-  toggle on every save *and* on every refresh, so a hand edit there reverts.
+  works for most keys, and since 1.4.11 a "Save" in the app no longer clobbers
+  hand-maintained values: `--host` and `--allowed-host` are only rewritten on a
+  real change (or when the flag is missing), and an empty API-key field no
+  longer destroys an existing key carrier — a hand-maintained LAN bind (e.g.
+  `--host 0.0.0.0`) and a hand-set key survive the save. `RunAtLoad` is still
+  re-synced with the launch-at-login toggle on every save *and* on every
+  refresh, so a hand edit there reverts.
 - **Hermes backup**: `~/.splashbar/backup-state.json` (the snapshot
   anchor), `~/.splashbar/backup.log` (the protocol), quarantines under
   `~/.splashbar-quarantine/` (see below) and `~/SplashBar-Backups/*.tar`
