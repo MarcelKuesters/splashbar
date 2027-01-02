@@ -134,6 +134,14 @@ Server nicht mit einem wichtigen Schlüssel ins Netzwerk. **Ausnahme:** Der
 API-Schlüssel selbst liegt verschlüsselt im Schlüsselbund, nur der
 `--api-key`-Verweis im plist ist Klartext (siehe oben).
 
+**Extern gepflegter Schlüssel:** Wird der Key von Hand in die
+LaunchAgent-plist geschrieben (z. B. nach einem LAN-Umzug), aber das
+App-Feld ist leer, probe'd die App zunächst ohne Key — der Server antwortet
+401 und der Statuspunkt wird orange, obwohl der Server einwandfrei läuft.
+Fix: Key einmalig ins App-Feld eintragen. Ab 1.4.11 überlebt ein extern
+gepflegter Key-Träger (Flag oder Env) außerdem das Speichern der
+Einstellungen — geschrieben wird nur, was dieser Save geändert hat.
+
 ## 6. Überwachung — „Was bedeuten die Punkt-Farben?"
 
 | Einstellung | Standard | Was sie tut |
@@ -181,10 +189,14 @@ Speichern → alles validieren → ① App-Einstellungen in UserDefaults
   Splash-Agenten entsprechend
 - **Server-Startkonfiguration**: das LaunchAgent-plist aus Gruppe 3 — die
   Quelle dafür, wie `splash serve` gestartet wird. Das plist von Hand zu
-  editieren funktioniert für die meisten Keys, aber das nächste „Speichern"
-  in der App überschreibt es aus den gespeicherten Einstellungen — und
-  `RunAtLoad` wird bei jedem Speichern *und* bei jedem Refresh mit dem
-  Bei-der-Anmeldung-Starten-Schalter neu synchronisiert, ein Hand-Edit an
+  editieren funktioniert für die meisten Keys. Ab 1.4.11 schreibt ein
+  „Speichern" in der App auch Handgepflegtes nicht mehr platt: `--host` und
+  `--allowed-host` werden nur bei echter Änderung (oder wenn das Flag fehlt)
+  neu geschrieben, und ein leeres API-Key-Feld zerstört einen vorhandenen
+  Key-Träger nicht mehr — ein extern gepflegter LAN-Bind (z. B.
+  `--host 0.0.0.0`) und ein per Hand gesetzter Key überleben den Save.
+  `RunAtLoad` wird weiter bei jedem Speichern *und* bei jedem Refresh mit dem
+  Bei-der-Anmeldung-Starten-Schalter neu synchronisiert — ein Hand-Edit an
   dem Key wird also zurückgerollt
 - **Hermes-Backup**: `~/.splashbar/backup-state.json` (Snapshot-Anker,
   letzte Backups), `~/.splashbar/backup.log` (Protokoll), Quarantänen unter

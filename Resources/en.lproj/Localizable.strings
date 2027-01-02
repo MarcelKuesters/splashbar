@@ -254,7 +254,7 @@ The operation is in progress; please wait until it is finished.";
 How to fix it:
 1. Open System Settings
 2. Privacy & Security → Full Disk Access
-3. Toggle SplashBar off and back on (enter your password)
+3. Remove SplashBar from the list and add it again with + — in the prompt choose \"Bypass System Protections\" (not \"Choose Folders\"; mounting the snapshots needs full access) and enter your password
 4. Quit and relaunch SplashBar
 
 Then simply start the restore again.";
@@ -267,7 +267,7 @@ Then simply start the restore again.";
 How to fix it:
 1. Open System Settings
 2. Privacy & Security → Full Disk Access
-3. Turn SplashBar off and on again (enter your password)
+3. Remove SplashBar from the list and add it again with + — in the prompt choose \"Bypass System Protections\" (not \"Choose Folders\"; mounting the snapshots needs full access) and enter your password
 4. Quit and restart SplashBar
 
 Then activate the automatic snapshots again — the self-test runs once more automatically.";
